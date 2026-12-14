@@ -46,7 +46,7 @@ Fonctions confirmées :
 - effets temporaires et bonus d'objets (« buffs »), retirés à la main ;
 - trois modes de jeu du livre (narratif, simplifié avec 3 sauvegardes, mortel) ;
 - zone de notes libres (texte) ;
-- plans des lieux (labyrinthe, souterrains, tour) : une grille pointée par lieu, nommée, que le lecteur trace au doigt à la place du papier quadrillé, avec un repère « vous êtes ici » qui suit le dernier chapitre lu ;
+- plans des lieux (labyrinthe, souterrains, tour) : une grille pointée par lieu, nommée, que le lecteur trace au doigt à la place du papier quadrillé. En mode Cases (le mode d'un plan neuf), un glissé de carreau en carreau trace un couloir (des cases, avec un mur de chaque côté), un appui pose une case seule, et chaque case reçoit un numéro de chapitre et une note courte ; en mode Murs, le doigt trace les murs un à un. Un repère « vous êtes ici » suit le dernier chapitre lu ;
 - maintien de l'écran allumé.
 
 Contraintes :
