@@ -6,7 +6,7 @@ Références : `.scratch/plans/spec.md` (États et ordres de grandeur).
 
 **Blocked by:** 07 (La grille grandit à l'approche du bord, pendant le trait)
 
-**Status:** ready-for-agent
+**Status:** done
 
 - [ ] Pendant un trait, un doigt immobile à moins de 44 px d'un bord du cadre fait défiler la vue dans ce sens, et le trait continue de suivre le doigt.
 - [ ] Un mur de 20 carreaux se trace vers le haut, le bas, la gauche ou la droite d'un seul glissé, en partant d'un plan neuf.
