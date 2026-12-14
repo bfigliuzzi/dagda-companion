@@ -10,7 +10,7 @@
    *
    * La barre fixe du bas porte le contrôle « Murs / Cases » et « Annuler ».
    * En mode Murs, un doigt trace ; en mode Cases, un appui sur une case ouvre
-   * son panneau (PanneauDeCase), et si la case passe sous le panneau, la vue la
+   * son panneau (PanneauDeCase), un carreau vide devient une case, et si la case passe sous le panneau, la vue la
    * remonte au-dessus de lui (GrilleDuPlan, `degagerLaCase`). « Annuler » défait le dernier trait entier,
    * sans rétrécir la grille. L'historique des traits tient à l'écran ouvert :
    * il repart à zéro quand on revient à la feuille.
@@ -30,12 +30,20 @@
   import PanneauDeConfirmation from "./PanneauDeConfirmation.svelte";
   import {
     agrandirLaGrille,
+    agrandirPourLaCase,
     appliquerLeTrait,
     defaireLeTrait,
     type Bord,
     type Changement,
   } from "./murs";
-  import { definirLaCase, type Case, type Contenu } from "./cases";
+  import {
+    definirLaCase,
+    laCase,
+    poserLaCase,
+    retirerLaCase,
+    type Case,
+    type Contenu,
+  } from "./cases";
   import type { Grille, Plan } from "./plans";
   import { chapitreAbsentAAnnoncer, repereAffiche } from "./reperes";
 
@@ -95,6 +103,28 @@
     if (cases !== plan.cases) oncases(cases);
   }
 
+  /** Un appui en mode Cases : un carreau vide devient une case (la grille grandit si besoin), puis le panneau s'ouvre. */
+  function toucherLaCase(colonne: number, ligne: number) {
+    if (!laCase(plan.cases, colonne, ligne)) {
+      const grille = agrandirPourLaCase(plan.grille, colonne, ligne);
+      if (grille !== plan.grille) ongrille(grille);
+      oncases(poserLaCase(plan.cases, colonne, ligne));
+    }
+    selection = { colonne, ligne };
+  }
+
+  function retirerLaCaseOuverte() {
+    if (!selection) return;
+    const apres = retirerLaCase(
+      plan.cases,
+      plan.murs,
+      selection.colonne,
+      selection.ligne,
+    );
+    oncases(apres.cases);
+    if (apres.murs.length !== plan.murs.length) onmurs(apres.murs);
+  }
+
   const repere = $derived(repereAffiche(plan.repere, plan.cases, chapitre));
   const annoncerLeChapitreAbsent = $derived(
     chapitreAbsentAAnnoncer(plan.repere, plan.cases, chapitre),
@@ -124,7 +154,7 @@
     actif={outil === "murs"}
     ontrait={tracer}
     ongrille={(agrandie) => ongrille(agrandie)}
-    oncase={(colonne, ligne) => (selection = { colonne, ligne })}
+    oncase={toucherLaCase}
   />
   <div class="bas">
     {#if plan.murs.length === 0}
@@ -164,7 +194,7 @@
     colonne={selection.colonne}
     ligne={selection.ligne}
     onmodifier={ecrireLaCase}
-    onvider={() => ecrireLaCase({ chapitre: null, note: "" })}
+    onretirer={retirerLaCaseOuverte}
     onici={() => onrepere(selection!.colonne, selection!.ligne)}
     onfermer={() => (selection = null)}
     onouvert={(haut) => grilleDuPlan.degagerLaCase(selection!.ligne, haut)}

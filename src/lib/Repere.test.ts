@@ -128,7 +128,7 @@ describe("le repère se place tout seul", () => {
     const lecteur = userEvent.setup();
     await ouvrirLePlan(lecteur);
     expect(disque()).toBeNull();
-    await ouvrirLaCase(lecteur, /^Case 4-4/);
+    await ouvrirLaCase(lecteur, /^(Case|Carreau) 4-4/);
     await lecteur.type(
       screen.getByRole("spinbutton", { name: "Chapitre" }),
       "205",
@@ -157,7 +157,7 @@ describe("« Je suis ici »", () => {
     render(App);
     const lecteur = userEvent.setup();
     await ouvrirLePlan(lecteur);
-    await ouvrirLaCase(lecteur, /^Case 6-6/);
+    await ouvrirLaCase(lecteur, /^(Case|Carreau) 6-6/);
     await lecteur.click(screen.getByRole("button", { name: "Je suis ici" }));
     expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
     expect(caseDuDisque()).toEqual([5, 5]);
@@ -174,10 +174,10 @@ describe("« Je suis ici »", () => {
     render(App);
     const lecteur = userEvent.setup();
     await ouvrirLePlan(lecteur);
-    await ouvrirLaCase(lecteur, /^Case 6-6/);
+    await ouvrirLaCase(lecteur, /^(Case|Carreau) 6-6/);
     await lecteur.click(screen.getByRole("button", { name: "Je suis ici" }));
     // On modifie le plan sans changer de chapitre : le repère ne bouge pas.
-    await ouvrirLaCase(lecteur, /^Case 2-2/);
+    await ouvrirLaCase(lecteur, /^(Case|Carreau) 2-2/);
     await lecteur.type(screen.getByLabelText("Note"), "clé");
     await lecteur.keyboard("{Escape}");
     expect(caseDuDisque()).toEqual([5, 5]);
@@ -195,7 +195,7 @@ describe("« Je suis ici »", () => {
     render(App);
     const lecteur = userEvent.setup();
     await ouvrirLePlan(lecteur);
-    await ouvrirLaCase(lecteur, /^Case 6-6/);
+    await ouvrirLaCase(lecteur, /^(Case|Carreau) 6-6/);
     await lecteur.click(screen.getByRole("button", { name: "Je suis ici" }));
     await revenirALaFeuille(lecteur);
     await changerLeChapitre(lecteur, 300);
@@ -268,19 +268,21 @@ describe("le chapitre n'est pas sur le plan", () => {
     expect(screen.getByText(/n'est pas sur ce plan/)).toBeInTheDocument();
   });
 
-  it("vider la case du repère le laisse en place, en craie pâle, avec l'indice", async () => {
+  it("retirer la case du repère le laisse en place, en craie pâle, avec l'indice", async () => {
     avecLeRepereSur203();
     render(App);
     const lecteur = userEvent.setup();
     await ouvrirLePlan(lecteur);
-    await ouvrirLaCase(lecteur, /^Case 4-3/);
-    await lecteur.click(screen.getByRole("button", { name: "Vider la case" }));
+    await ouvrirLaCase(lecteur, /^(Case|Carreau) 4-3/);
+    await lecteur.click(
+      screen.getByRole("button", { name: "Retirer la case" }),
+    );
     expect(caseDuDisque()).toEqual([3, 2]);
     expect(disque()).toHaveAttribute("data-etat", "pale");
     expect(grille()).toHaveAccessibleName(/repère pâle en case 4-3/);
     expect(
       screen.getByRole("button", {
-        name: "Case 4-3, vous étiez ici (repère pâle)",
+        name: "Carreau 4-3, vide, vous étiez ici (repère pâle)",
       }),
     ).toBeInTheDocument();
     expect(
@@ -295,7 +297,7 @@ describe("le chapitre n'est pas sur le plan", () => {
     render(App);
     const lecteur = userEvent.setup();
     await ouvrirLePlan(lecteur);
-    await ouvrirLaCase(lecteur, /^Case 4-3/);
+    await ouvrirLaCase(lecteur, /^(Case|Carreau) 4-3/);
     const champ = screen.getByRole("spinbutton", { name: "Chapitre" });
     await lecteur.clear(champ);
     await lecteur.type(champ, "204");
@@ -306,18 +308,20 @@ describe("le chapitre n'est pas sur le plan", () => {
     await revenirALaFeuille(lecteur);
     expect(
       section().getByRole("button", { name: /^Souterrains/ }),
-    ).toHaveTextContent("Souterrains 1 case notée");
+    ).toHaveTextContent("Souterrains 1 chapitre");
   });
 
-  it("posé à la main pour ce chapitre, il reste plein quand on vide sa case", async () => {
+  it("posé à la main pour ce chapitre, il reste plein quand on retire sa case", async () => {
     avecLeRepereSur203();
     render(App);
     const lecteur = userEvent.setup();
     await ouvrirLePlan(lecteur);
-    await ouvrirLaCase(lecteur, /^Case 4-3/);
+    await ouvrirLaCase(lecteur, /^(Case|Carreau) 4-3/);
     await lecteur.click(screen.getByRole("button", { name: "Je suis ici" }));
-    await ouvrirLaCase(lecteur, /^Case 4-3/);
-    await lecteur.click(screen.getByRole("button", { name: "Vider la case" }));
+    await ouvrirLaCase(lecteur, /^(Case|Carreau) 4-3/);
+    await lecteur.click(
+      screen.getByRole("button", { name: "Retirer la case" }),
+    );
     expect(caseDuDisque()).toEqual([3, 2]);
     expect(disque()).toHaveAttribute("data-etat", "repere");
     expect(screen.queryByText(/n'est pas sur ce plan/)).not.toBeInTheDocument();
@@ -346,7 +350,7 @@ describe("chaque plan a son repère", () => {
     render(App);
     const lecteur = userEvent.setup();
     await ouvrirLePlan(lecteur, "Souterrains");
-    await ouvrirLaCase(lecteur, /^Case 4-4/);
+    await ouvrirLaCase(lecteur, /^(Case|Carreau) 4-4/);
     await lecteur.click(screen.getByRole("button", { name: "Je suis ici" }));
     expect(caseDuDisque()).toEqual([3, 3]);
     await revenirALaFeuille(lecteur);
@@ -377,7 +381,7 @@ describe("la ligne du plan sur la feuille", () => {
     expect(ligne("Souterrains")).toHaveTextContent("Souterrains ici § 203");
   });
 
-  it("le nombre de cases notées quand le repère n'est pas sur une case numérotée", () => {
+  it("le nombre de chapitres (cases numérotées) quand le repère n'est pas sur une case numérotée", () => {
     enregistrerAventure({
       chapitre: 205,
       plans: [
@@ -391,14 +395,12 @@ describe("la ligne du plan sur la feuille", () => {
       ],
     });
     render(App);
-    expect(ligne("Souterrains")).toHaveTextContent(
-      "Souterrains 3 cases notées",
-    );
-    expect(ligne("Tour")).toHaveTextContent("Tour 1 case notée");
+    expect(ligne("Souterrains")).toHaveTextContent("Souterrains 2 chapitres");
+    expect(ligne("Tour")).toHaveTextContent(/^Tour$/);
     expect(ligne("Cave")).toHaveTextContent(/^Cave$/);
   });
 
-  it("repère pâle sur une case numérotée : la ligne montre le nombre de cases notées, pas « ici »", async () => {
+  it("repère pâle sur une case numérotée : la ligne montre le nombre de chapitres, pas « ici »", async () => {
     enregistrerAventure({
       chapitre: 203,
       plans: [unPlan("Souterrains", [uneCase(3, 2, 203)])],
@@ -406,11 +408,11 @@ describe("la ligne du plan sur la feuille", () => {
     render(App);
     const lecteur = userEvent.setup();
     await changerLeChapitre(lecteur, 205);
-    expect(ligne("Souterrains")).toHaveTextContent("Souterrains 1 case notée");
+    expect(ligne("Souterrains")).toHaveTextContent("Souterrains 1 chapitre");
     expect(ligne("Souterrains")).not.toHaveTextContent("ici");
   });
 
-  it("repère posé à la main sur une case sans numéro : le nombre de cases notées", async () => {
+  it("repère posé à la main sur une case sans numéro : le nombre de chapitres, sans la compter", async () => {
     enregistrerAventure({
       chapitre: 203,
       plans: [unPlan("Souterrains", [uneCase(3, 2, 203)])],
@@ -418,10 +420,10 @@ describe("la ligne du plan sur la feuille", () => {
     render(App);
     const lecteur = userEvent.setup();
     await ouvrirLePlan(lecteur);
-    await ouvrirLaCase(lecteur, /^Case 6-6/);
+    await ouvrirLaCase(lecteur, /^(Case|Carreau) 6-6/);
     await lecteur.click(screen.getByRole("button", { name: "Je suis ici" }));
     await revenirALaFeuille(lecteur);
-    expect(ligne("Souterrains")).toHaveTextContent("1 case notée");
+    expect(ligne("Souterrains")).toHaveTextContent("Souterrains 1 chapitre");
   });
 });
 
@@ -434,7 +436,7 @@ describe("retrouver son repère", () => {
     const premiere = render(App);
     const lecteur = userEvent.setup();
     await ouvrirLePlan(lecteur);
-    await ouvrirLaCase(lecteur, /^Case 6-6/);
+    await ouvrirLaCase(lecteur, /^(Case|Carreau) 6-6/);
     await lecteur.click(screen.getByRole("button", { name: "Je suis ici" }));
     expect(lireAventure(localStorage)!.plans[0].repere).toEqual({
       colonne: 5,

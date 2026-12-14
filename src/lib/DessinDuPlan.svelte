@@ -16,7 +16,8 @@
    * s'efface en 1,2 s : c'est la trace de craie (DESIGN.md) ; avec
    * `prefers-reduced-motion`, il disparaît tout de suite.
    *
-   * Les cases notées montrent leur numéro (13 px, craie) au milieu de la case,
+   * Chaque case posée, avec ou sans numéro, ni note, ni mur, est un voile de
+   * craie très pâle de 44 px, sous les murs. Les cases notées montrent leur numéro (13 px, craie) au milieu de la case,
    * et une note par un petit trait de craie pâle dans le coin en haut à droite.
    *
    * Le repère est un disque plein de craie de 36 px (rayon 18), posé sous le
@@ -142,6 +143,15 @@
     height={hauteur + 44}
     fill="url(#{motif})"
   />
+  {#each cases as c (`${c.colonne},${c.ligne}`)}
+    <rect
+      x={c.colonne * COTE_D_UNE_CASE}
+      y={c.ligne * COTE_D_UNE_CASE}
+      width={COTE_D_UNE_CASE}
+      height={COTE_D_UNE_CASE}
+      data-etat="voile"
+    />
+  {/each}
   {#each murs as mur (cle(mur))}
     <line {...bouts(mur)} data-etat="mur" />
   {/each}
@@ -198,6 +208,12 @@
   svg {
     display: block;
     overflow: visible;
+  }
+  /* Le voile d'une case : craie à 8 % sur le noir, une opacité de plus seulement
+     pour lui (la craie reste la seule couleur). */
+  rect[data-etat="voile"] {
+    fill: var(--craie);
+    fill-opacity: 0.08;
   }
   circle {
     fill: var(--trait);

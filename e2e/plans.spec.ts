@@ -242,7 +242,8 @@ test("un vrai doigt décalé de 20 px de la ligne de points pose les murs, et fa
     [coin.x + 8 * 44 + 20, coin.y + 2 * 44],
     [coin.x + 8 * 44 + 20, coin.y + 3 * 44],
   );
-  await expect(grille).toHaveAccessibleName(/10 colonnes sur 8 lignes/);
+  // Un mur vertical dans la rangée 2 fait déjà grandir le haut : 9 lignes.
+  await expect(grille).toHaveAccessibleName(/10 colonnes sur 9 lignes/);
   await expect(murs).toHaveCount(6);
 
   // 20 px au-dessus du bord du haut : des lignes s'ajoutent (et une colonne à gauche : le mur touche la première colonne).
@@ -275,7 +276,10 @@ test("en mode Cases, un vrai appui tactile ouvre le panneau qui glisse, un gliss
       type,
       touchPoints: type === "touchEnd" ? [] : [{ x, y, id: 1 }],
     });
-  const bouton = page.getByRole("button", { name: "Case 3-2", exact: true });
+  const bouton = page.getByRole("button", {
+    name: "Carreau 4-4, vide",
+    exact: true,
+  });
   const { x, y, width, height } = (await bouton.boundingBox())!;
   expect(width).toBe(44);
   expect(height).toBe(44);
@@ -293,7 +297,7 @@ test("en mode Cases, un vrai appui tactile ouvre le panneau qui glisse, un gliss
   // Un appui ouvre le panneau, qui glisse depuis le bas.
   await touche("touchStart", centre.x, centre.y);
   await touche("touchEnd", centre.x, centre.y);
-  const panneau = page.getByRole("dialog", { name: "Case 3-2" });
+  const panneau = page.getByRole("dialog", { name: "Case 4-4" });
   await expect(panneau).toBeVisible();
   expect(
     await panneau.evaluate((e) => getComputedStyle(e).animationName),
@@ -309,7 +313,7 @@ test("en mode Cases, un vrai appui tactile ouvre le panneau qui glisse, un gliss
     "13px",
   );
   await expect(
-    page.getByRole("button", { name: "Case 3-2, chapitre 47, note : clé" }),
+    page.getByRole("button", { name: "Case 4-4, chapitre 47, note : clé" }),
   ).toBeVisible();
 });
 
@@ -324,8 +328,11 @@ test("en mode Cases, une case du bas reste visible au-dessus du panneau qu'un vr
   await page.getByRole("radio", { name: "Cases" }).check({ force: true });
 
   // La dernière ligne de la grille : le panneau, haut de plus de 400 px, la couvrirait.
-  const bouton = page.getByRole("button", { name: "Case 4-8", exact: true });
-  const { x, y } = (await bouton.boundingBox())!;
+  const carreau = page.getByRole("button", {
+    name: "Carreau 4-8, vide",
+    exact: true,
+  });
+  const { x, y } = (await carreau.boundingBox())!;
   const cdp = await page.context().newCDPSession(page);
   await cdp.send("Input.dispatchTouchEvent", {
     type: "touchStart",
@@ -347,6 +354,7 @@ test("en mode Cases, une case du bas reste visible au-dessus du panneau qu'un vr
     })
     .toBe(hauteurDeLEcran);
   const hautDuPanneau = (await panneau.boundingBox())!.y;
+  const bouton = page.getByRole("button", { name: "Case 4-8", exact: true });
   const laCase = (await bouton.boundingBox())!;
   const cadre = (await page.getByTestId("vue-du-plan").boundingBox())!;
   expect(laCase.y + laCase.height).toBeLessThanOrEqual(hautDuPanneau - 12);
