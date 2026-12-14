@@ -33,6 +33,7 @@
     agrandirPourLaCase,
     appliquerLeTrait,
     defaireLeTrait,
+    memesBords,
     type Bord,
     type Changement,
   } from "./murs";
@@ -45,12 +46,16 @@
   import {
     definirLaCase,
     laCase,
-    poserLaCase,
     retirerLaCase,
     type Case,
     type Contenu,
   } from "./cases";
-  import type { Grille, OutilDuPlan, Plan } from "./plans";
+  import {
+    outilDuPlan,
+    type Grille,
+    type OutilDuPlan,
+    type Plan,
+  } from "./plans";
   import { chapitreAbsentAAnnoncer, repereAffiche } from "./reperes";
 
   interface Props {
@@ -89,13 +94,17 @@
   let grilleDuPlan: GrilleDuPlan;
   let confirmation = $state(false);
   /** La case dont le panneau est ouvert, en coordonnées du plan. */
-  let selection = $state<{ colonne: number; ligne: number } | null>(null);
-  // Le mode de départ : celui que le plan a retenu, sinon Cases.
+  let selection = $state<Carreau | null>(null);
+  // Le mode de départ : celui que le plan a retenu, sinon le mode par défaut.
   // svelte-ignore state_referenced_locally
-  let outil = $state<OutilDuPlan>(plan.outil ?? "cases");
-  $effect(() => {
-    if (outil !== (plan.outil ?? "cases")) onoutil(outil);
-  });
+  let outil = $state<OutilDuPlan>(outilDuPlan(plan));
+
+  /** Le lecteur change de mode : l'écran le prend, le plan le retient. */
+  function changerLOutil(nouveau: OutilDuPlan) {
+    if (nouveau === outil) return;
+    outil = nouveau;
+    onoutil(nouveau);
+  }
   /**
    * Les traits de cet écran, du plus ancien au dernier : un trait de murs, ou
    * un couloir (cases et murs), appui sur un carreau vide compris.
@@ -110,17 +119,17 @@
     traits = [...traits, { murs: changement }];
   }
 
+  /** Les murs d'après : le plan ne les enregistre que s'ils diffèrent des siens. */
+  function enregistrerLesMurs(murs: Bord[]) {
+    if (!memesBords(murs, plan.murs)) onmurs(murs);
+  }
+
   /** Un glissé en mode Cases : les carreaux traversés deviennent des cases, avec leurs murs. */
   function tracerLeCouloir(chemin: readonly Carreau[]) {
     const apres = appliquerLeCouloir(plan.cases, plan.murs, { chemin });
     // La grille a déjà grandi pendant le glissé (ongrille) ; ceci ne change rien.
     if (apres.cases !== plan.cases) oncases(apres.cases);
-    if (
-      apres.murs.length !== plan.murs.length ||
-      apres.changement.mursEfface.length > 0
-    ) {
-      onmurs(apres.murs);
-    }
+    enregistrerLesMurs(apres.murs);
     traits = [...traits, { couloir: apres.changement }];
   }
 
@@ -135,36 +144,21 @@
     if (cases !== plan.cases) oncases(cases);
   }
 
-  /** Un appui en mode Cases : un carreau vide devient une case (la grille grandit si besoin), puis le panneau s'ouvre. */
-  function toucherLaCase(colonne: number, ligne: number) {
-    if (!laCase(plan.cases, colonne, ligne)) {
-      const grille = agrandirPourLaCase(plan.grille, colonne, ligne);
+  /** Un appui en mode Cases : un carreau vide devient une case (un couloir d'un carreau, la grille grandit si besoin), puis le panneau s'ouvre. */
+  function toucherLaCase(carreau: Carreau) {
+    if (!laCase(plan.cases, carreau.colonne, carreau.ligne)) {
+      const grille = agrandirPourLaCase(plan.grille, carreau);
       if (grille !== plan.grille) ongrille(grille);
-      oncases(poserLaCase(plan.cases, colonne, ligne));
-      traits = [
-        ...traits,
-        {
-          couloir: {
-            casesPosees: [{ colonne, ligne }],
-            mursPoses: [],
-            mursEfface: [],
-          },
-        },
-      ];
+      tracerLeCouloir([carreau]);
     }
-    selection = { colonne, ligne };
+    selection = carreau;
   }
 
   function retirerLaCaseOuverte() {
     if (!selection) return;
-    const apres = retirerLaCase(
-      plan.cases,
-      plan.murs,
-      selection.colonne,
-      selection.ligne,
-    );
+    const apres = retirerLaCase(plan.cases, plan.murs, selection);
     oncases(apres.cases);
-    if (apres.murs.length !== plan.murs.length) onmurs(apres.murs);
+    enregistrerLesMurs(apres.murs);
   }
 
   const repere = $derived(repereAffiche(plan.repere, plan.cases, chapitre));
@@ -180,7 +174,7 @@
     } else {
       const avant = defaireLeCouloir(plan.cases, plan.murs, dernier.couloir);
       if (avant.cases.length !== plan.cases.length) oncases(avant.cases);
-      onmurs(avant.murs);
+      enregistrerLesMurs(avant.murs);
     }
     traits = traits.slice(0, -1);
   }
@@ -228,7 +222,7 @@
   <Dock variante="plan">
     <ControleSegmente
       etiquette="Outil"
-      bind:valeur={outil}
+      bind:valeur={() => outil, changerLOutil}
       options={[
         { valeur: "murs", libelle: "Murs" },
         { valeur: "cases", libelle: "Cases" },

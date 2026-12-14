@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import {
   agrandirLaGrille,
   agrandirPourLaCase,
+  memesBords,
   avecLaGrille,
   appliquerLeTrait,
   bordLePlusProche,
@@ -331,7 +332,7 @@ describe("la grille d'un trait suit celle du plan", () => {
 describe("la grille grandit pour une case posée", () => {
   it("une case à un carreau du bord ou moins ajoute des rangées de ce côté", () => {
     // Case (0, 0) : ses bords touchent les points 0 et 1, grille de 0 à 8.
-    expect(agrandirPourLaCase(grille, 0, 0)).toEqual({
+    expect(agrandirPourLaCase(grille, { colonne: 0, ligne: 0 })).toEqual({
       colonne: -2,
       ligne: -2,
       colonnes: 10,
@@ -340,12 +341,12 @@ describe("la grille grandit pour une case posée", () => {
   });
 
   it("une case à deux carreaux du bord ou plus ne change pas la grille", () => {
-    expect(agrandirPourLaCase(grille, 3, 3)).toBe(grille);
-    expect(agrandirPourLaCase(grille, 2, 2)).toBe(grille);
+    expect(agrandirPourLaCase(grille, { colonne: 3, ligne: 3 })).toBe(grille);
+    expect(agrandirPourLaCase(grille, { colonne: 2, ligne: 2 })).toBe(grille);
   });
 
   it("une case au bord droit et bas ajoute à droite et en bas", () => {
-    expect(agrandirPourLaCase(grille, 7, 7)).toEqual({
+    expect(agrandirPourLaCase(grille, { colonne: 7, ligne: 7 })).toEqual({
       colonne: 0,
       ligne: 0,
       colonnes: 10,
@@ -355,6 +356,18 @@ describe("la grille grandit pour une case posée", () => {
 
   it("ne dépasse pas 45 × 45", () => {
     const pleine: Grille = { colonne: 0, ligne: 0, colonnes: 45, lignes: 45 };
-    expect(agrandirPourLaCase(pleine, 0, 0)).toBe(pleine);
+    expect(agrandirPourLaCase(pleine, { colonne: 0, ligne: 0 })).toBe(pleine);
+  });
+});
+
+describe("memesBords", () => {
+  const a: Bord = { sens: "horizontal", colonne: 1, ligne: 2 };
+  const b: Bord = { sens: "vertical", colonne: 3, ligne: 4 };
+  it("ignore l'ordre", () => {
+    expect(memesBords([a, b], [b, a])).toBe(true);
+  });
+  it("distingue deux listes qui diffèrent d'un bord", () => {
+    expect(memesBords([a, b], [a, { ...b, ligne: 5 }])).toBe(false);
+    expect(memesBords([a], [a, b])).toBe(false);
   });
 });

@@ -52,6 +52,13 @@ export interface Plan {
 
 export type OutilDuPlan = "murs" | "cases";
 
+/** Le mode d'un plan qui n'en a pas encore retenu. */
+export const OUTIL_PAR_DEFAUT: OutilDuPlan = "cases";
+
+/** Le mode dans lequel le plan s'ouvre : le dernier utilisé, sinon le mode par défaut. */
+export const outilDuPlan = (plan: Plan): OutilDuPlan =>
+  plan.outil ?? OUTIL_PAR_DEFAUT;
+
 /** Un plan neuf : 8 × 8 cases, encore vide, avec le numéro qui suit les autres. */
 export function unNouveauPlan(nom: string, existants: readonly Plan[]): Plan {
   return {

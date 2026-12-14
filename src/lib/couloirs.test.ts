@@ -129,16 +129,19 @@ describe("les cases et les murs d'un couloir", () => {
     );
   });
 
-  it("un appui seul ne pose aucun mur", () => {
+  it("un appui seul (un carreau) pose sa case et aucun mur", () => {
     const c = couloir([3, 3]);
-    expect(appliquerLeCouloir([], [], c).murs).toEqual([]);
+    const { cases, murs, changement } = appliquerLeCouloir([], [], c);
+    expect(murs).toEqual([]);
+    expect(cases).toEqual([vide(3, 3)]);
+    expect(changement.casesPosees).toEqual([{ colonne: 3, ligne: 3 }]);
   });
 
   it("commencer sur une case déjà posée : pas de mur entre elle et la suivante, même s'il y en avait un", () => {
     const c = couloir([3, 5], [3, 4]);
     const { murs, changement } = appliquerLeCouloir([vide(3, 5)], [h(3, 5)], c);
     expect(murs).not.toContainEqual(h(3, 5));
-    expect(changement.mursEfface).toEqual([h(3, 5)]);
+    expect(changement.mursEffaces).toEqual([h(3, 5)]);
     expect(changement.casesPosees).toEqual([{ colonne: 3, ligne: 4 }]);
   });
 

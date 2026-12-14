@@ -15,7 +15,7 @@
  * (c'est là que le repère va, voir reperes.ts). Changer la note ne change pas l'ordre.
  */
 
-import { bordsDeLaCase, type Bord } from "./murs";
+import { bordsDeLaCase, memeCarreau, type Bord, type Carreau } from "./murs";
 import type { Grille } from "./plans";
 
 /** Longueur maximale d'une note : de quoi écrire « porte fermée, clé chez le gobelin » sur une ligne du panneau. */
@@ -90,15 +90,14 @@ export function definirLaCase(
 /** Les cases une fois posée une case vide en (colonne, ligne) ; la même liste si elle y est déjà. */
 export function poserLaCase(
   cases: readonly Case[],
-  colonne: number,
-  ligne: number,
+  { colonne, ligne }: Carreau,
 ): Case[] {
   if (laCase(cases, colonne, ligne)) return cases as Case[];
   return [...cases, { colonne, ligne, chapitre: null, note: "", ordre: 0 }];
 }
 
 /** Les deux cases qu'un bord sépare. */
-function casesDuBord({ sens, colonne, ligne }: Bord): [Point, Point] {
+function casesDuBord({ sens, colonne, ligne }: Bord): [Carreau, Carreau] {
   return sens === "horizontal"
     ? [
         { colonne, ligne: ligne - 1 },
@@ -110,11 +109,6 @@ function casesDuBord({ sens, colonne, ligne }: Bord): [Point, Point] {
       ];
 }
 
-interface Point {
-  colonne: number;
-  ligne: number;
-}
-
 /**
  * « Retirer la case » : la case part avec son numéro et sa note, et ceux de
  * ses murs qui ne touchent aucune autre case. Un mur partagé avec une case
@@ -123,13 +117,10 @@ interface Point {
 export function retirerLaCase(
   cases: readonly Case[],
   murs: readonly Bord[],
-  colonne: number,
-  ligne: number,
+  carreau: Carreau,
 ): { cases: Case[]; murs: Bord[] } {
-  const restantes = cases.filter(
-    (c) => !(c.colonne === colonne && c.ligne === ligne),
-  );
-  const orphelins = bordsDeLaCase(colonne, ligne).filter(
+  const restantes = cases.filter((c) => !memeCarreau(c, carreau));
+  const orphelins = bordsDeLaCase(carreau).filter(
     (bord) =>
       !casesDuBord(bord).some((p) => laCase(restantes, p.colonne, p.ligne)),
   );

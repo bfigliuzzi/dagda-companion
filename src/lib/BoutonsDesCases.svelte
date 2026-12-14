@@ -11,6 +11,7 @@
    * glissé (doigtsSurLePlan.ts).
    */
   import { nomAccessible, type Case } from "./cases";
+  import type { Carreau } from "./murs";
   import { COTE_D_UNE_CASE, type Grille } from "./plans";
 
   interface Props {
@@ -18,7 +19,7 @@
     cases: Case[];
     repere: { colonne: number; ligne: number; pale: boolean } | null;
     /** `detail` vaut 0 pour un clic sans doigt (clavier, lecteur d'écran). */
-    onclic: (colonne: number, ligne: number, detail: number) => void;
+    onclic: (carreau: Carreau, detail: number) => void;
   }
 
   let { grille, cases, repere, onclic }: Props = $props();
@@ -52,7 +53,8 @@
   style:width="{grille.colonnes * COTE_D_UNE_CASE}px"
   style:grid-template-columns="repeat({grille.colonnes}, {COTE_D_UNE_CASE}px)"
 >
-  {#each toutesLesCases as { colonne, ligne }, i (i)}
+  {#each toutesLesCases as carreau, i (i)}
+    {@const { colonne, ligne } = carreau}
     <button
       type="button"
       data-colonne={colonne}
@@ -64,7 +66,7 @@
         casesParPosition.get(`${colonne},${ligne}`),
         repereSur(colonne, ligne),
       )}
-      onclick={(evenement) => onclic(colonne, ligne, evenement.detail)}
+      onclick={(evenement) => onclic(carreau, evenement.detail)}
     ></button>
   {/each}
 </div>

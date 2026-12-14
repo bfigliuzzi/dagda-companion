@@ -190,7 +190,7 @@ function surUnAxe(
 export const BANDE_DU_BORD = 44;
 
 /** Un doigt qui bouge de moins de 6 px est immobile. */
-export const TREMBLEMENT = 6;
+export const SEUIL_D_IMMOBILITE = 6;
 
 /** Le doigt doit être immobile ce temps, en ms, avant que la vue défile : tracer le long du bord d'une grille collée au cadre n'emporte pas la vue. */
 export const DELAI_AU_BORD = 250;
@@ -211,4 +211,50 @@ export function poussee(
   const sens = (valeur: number, cadre: number) =>
     valeur < BANDE_DU_BORD ? -1 : valeur > cadre - BANDE_DU_BORD ? 1 : 0;
   return { x: sens(doigt.x, taille.largeur), y: sens(doigt.y, taille.hauteur) };
+}
+
+/** Le doigt s'est assez éloigné de `arret`, en px de l'écran, pour ne plus compter comme immobile. */
+export function doigtABouge(
+  arret: { x: number; y: number },
+  doigt: { x: number; y: number },
+): boolean {
+  return Math.hypot(doigt.x - arret.x, doigt.y - arret.y) > SEUIL_D_IMMOBILITE;
+}
+
+/**
+ * De combien de px la vue défile entre deux images, quand un trait est en
+ * cours : un doigt à `doigt` px du coin du cadre, immobile depuis
+ * `immobileDepuis` (ms), pousse dans la bande du bord une fois le délai passé.
+ * Le sens est celui de la vue (positif : vers le bas ou la droite). Une image
+ * longue (onglet resté en arrière-plan) compte pour 50 ms au plus.
+ */
+export function defilementAuBord(
+  doigt: { x: number; y: number },
+  taille: Taille,
+  immobileDepuis: number,
+  maintenant: number,
+  precedente: number,
+): { x: number; y: number } {
+  const pousse = poussee(doigt, taille);
+  if (maintenant - immobileDepuis < DELAI_AU_BORD) return { x: 0, y: 0 };
+  const duree = Math.min(maintenant - precedente, 50);
+  const pas = (VITESSE_AU_BORD * duree) / 1000;
+  // `+ 0` : jamais un -0, que `toEqual` distingue de 0.
+  return { x: pousse.x * pas + 0, y: pousse.y * pas + 0 };
+}
+
+/**
+ * La position du doigt dans le plan, en cases, après que la vue a défilé de
+ * `avant` à `apres` sous lui : le doigt ne bouge pas à l'écran, le plan passe
+ * dessous.
+ */
+export function positionApresDefilement(
+  position: Position,
+  avant: Vue,
+  apres: Vue,
+): Position {
+  return {
+    x: position.x + (apres.x - avant.x) / COTE_D_UNE_CASE,
+    y: position.y + (apres.y - avant.y) / COTE_D_UNE_CASE,
+  };
 }

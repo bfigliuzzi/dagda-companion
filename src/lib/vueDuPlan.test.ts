@@ -1,7 +1,10 @@
 import { describe, expect, it } from "vitest";
 import type { Grille } from "./plans";
 import {
+  defilementAuBord,
   deplacerLaVue,
+  doigtABouge,
+  positionApresDefilement,
   poussee,
   vueCentreeSur,
   vueDOuverture,
@@ -191,5 +194,52 @@ describe("la poussée du bord", () => {
       x: 0,
       y: 0,
     });
+  });
+});
+
+describe("un doigt immobile", () => {
+  it("bouge au-delà de 6 px, pas en deçà", () => {
+    expect(doigtABouge({ x: 100, y: 100 }, { x: 104, y: 104 })).toBe(false);
+    expect(doigtABouge({ x: 100, y: 100 }, { x: 100, y: 107 })).toBe(true);
+  });
+});
+
+describe("le défilement au bord", () => {
+  const dans = { x: 200, y: 20 };
+  it("attend 0,25 s d'immobilité avant de pousser", () => {
+    expect(defilementAuBord(dans, cadre, 1000, 1200, 1184)).toEqual({
+      x: 0,
+      y: 0,
+    });
+  });
+
+  it("une fois le délai passé, avance de 300 px par seconde vers le bord le plus proche", () => {
+    // 16 ms à 300 px/s : 4,8 px vers le haut.
+    const glisse = defilementAuBord(dans, cadre, 1000, 1300, 1284);
+    expect(glisse.x).toBe(0);
+    expect(glisse.y).toBeCloseTo(-4.8);
+  });
+
+  it("une image de plus de 50 ms compte pour 50 ms", () => {
+    expect(defilementAuBord(dans, cadre, 0, 5000, 1000).y).toBeCloseTo(-15);
+  });
+
+  it("ne bouge pas un doigt au milieu du cadre", () => {
+    expect(defilementAuBord({ x: 200, y: 250 }, cadre, 0, 5000, 4984)).toEqual({
+      x: 0,
+      y: 0,
+    });
+  });
+});
+
+describe("la position du doigt quand la vue défile", () => {
+  it("avance de ce que la vue a avancé, en cases", () => {
+    expect(
+      positionApresDefilement(
+        { x: 2, y: 3 },
+        { x: 0, y: 0 },
+        { x: 88, y: -44 },
+      ),
+    ).toEqual({ x: 4, y: 2 });
   });
 });

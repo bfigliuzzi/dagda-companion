@@ -169,19 +169,19 @@ describe("estUneCase", () => {
 
 describe("poserLaCase", () => {
   it("pose une case sans numéro ni note, sans rang de numéro", () => {
-    expect(poserLaCase([], 3, 5)).toEqual([
+    expect(poserLaCase([], { colonne: 3, ligne: 5 })).toEqual([
       { colonne: 3, ligne: 5, chapitre: null, note: "", ordre: 0 },
     ]);
   });
 
   it("garde la même liste quand la case est déjà posée", () => {
     const cases = definirLaCase([], 3, 5, { chapitre: 12, note: "" });
-    expect(poserLaCase(cases, 3, 5)).toBe(cases);
+    expect(poserLaCase(cases, { colonne: 3, ligne: 5 })).toBe(cases);
   });
 
   it("une case posée puis numérotée prend le rang suivant", () => {
     let cases = definirLaCase([], 0, 0, { chapitre: 10, note: "" });
-    cases = poserLaCase(cases, 1, 0);
+    cases = poserLaCase(cases, { colonne: 1, ligne: 0 });
     cases = definirLaCase(cases, 1, 0, { chapitre: 20, note: "" });
     expect(laCase(cases, 1, 0)?.ordre).toBe(2);
   });
@@ -195,16 +195,21 @@ describe("retirerLaCase", () => {
   });
 
   it("retire la case, avec son numéro et sa note", () => {
-    const cases = definirLaCase(poserLaCase([], 0, 0), 2, 2, {
-      chapitre: 47,
-      note: "clé",
-    });
-    const apres = retirerLaCase(cases, [], 2, 2);
-    expect(apres.cases).toEqual(poserLaCase([], 0, 0));
+    const cases = definirLaCase(
+      poserLaCase([], { colonne: 0, ligne: 0 }),
+      2,
+      2,
+      {
+        chapitre: 47,
+        note: "clé",
+      },
+    );
+    const apres = retirerLaCase(cases, [], { colonne: 2, ligne: 2 });
+    expect(apres.cases).toEqual(poserLaCase([], { colonne: 0, ligne: 0 }));
   });
 
   it("retire ceux de ses murs qui ne touchent aucune autre case", () => {
-    const cases = poserLaCase([], 2, 2);
+    const cases = poserLaCase([], { colonne: 2, ligne: 2 });
     const murs = [
       mur("horizontal", 2, 2),
       mur("horizontal", 2, 3),
@@ -212,16 +217,16 @@ describe("retirerLaCase", () => {
       mur("vertical", 3, 2),
       mur("horizontal", 6, 6),
     ];
-    const apres = retirerLaCase(cases, murs, 2, 2);
+    const apres = retirerLaCase(cases, murs, { colonne: 2, ligne: 2 });
     expect(apres.cases).toEqual([]);
     expect(apres.murs).toEqual([mur("horizontal", 6, 6)]);
   });
 
   it("garde les murs partagés avec une case voisine", () => {
-    let cases = poserLaCase([], 2, 2);
-    cases = poserLaCase(cases, 3, 2);
+    let cases = poserLaCase([], { colonne: 2, ligne: 2 });
+    cases = poserLaCase(cases, { colonne: 3, ligne: 2 });
     const murs = [mur("vertical", 3, 2), mur("horizontal", 2, 2)];
-    const apres = retirerLaCase(cases, murs, 2, 2);
+    const apres = retirerLaCase(cases, murs, { colonne: 2, ligne: 2 });
     expect(apres.cases).toEqual([
       { colonne: 3, ligne: 2, chapitre: null, note: "", ordre: 0 },
     ]);

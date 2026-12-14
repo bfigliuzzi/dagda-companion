@@ -13,18 +13,22 @@
  *   en avait un, et ce passage retire aussi le mur qu'un autre passage du même
  *   trait y aurait posé (boucle, carrefour) ;
  * - un mur qui était déjà là n'est pas touché ; un glissé ne retire aucune case.
- * Un trait d'un seul carreau est un appui : il ne pose ni mur ni case ici, le
- * `click` du bouton s'en charge.
+ * Un trait d'un seul carreau est un appui (ou un glissé qui n'a pas quitté son
+ * carreau) : il pose la case, sans mur.
  */
 
 import { laCase, poserLaCase, type Case } from "./cases";
-import { agrandirPourLaCase, memeBord, type Bord, type Position } from "./murs";
+import {
+  agrandirPourLaCase,
+  memeBord,
+  memeCarreau,
+  type Bord,
+  type Carreau,
+  type Position,
+} from "./murs";
 import type { Grille } from "./plans";
 
-export interface Carreau {
-  colonne: number;
-  ligne: number;
-}
+export type { Carreau };
 
 /** Un trait de cases en cours. */
 export interface Couloir {
@@ -39,13 +43,13 @@ export interface Couloir {
 export interface ChangementDeCouloir {
   casesPosees: Carreau[];
   mursPoses: Bord[];
-  mursEfface: Bord[];
+  mursEffaces: Bord[];
 }
 
 /** Au pas de 0,05 case, aucun carreau n'est sauté entre deux positions du doigt. */
-const PAS = 0.05;
+const PAS_DU_DOIGT = 0.05;
 
-const dedans = (grille: Grille, { colonne, ligne }: Carreau) =>
+const carreauDansLaGrille = (grille: Grille, { colonne, ligne }: Carreau) =>
   colonne >= grille.colonne &&
   colonne < grille.colonne + grille.colonnes &&
   ligne >= grille.ligne &&
@@ -56,16 +60,13 @@ const carreauSous = ({ x, y }: Position): Carreau => ({
   ligne: Math.floor(y),
 });
 
-const memeCarreau = (a: Carreau, b: Carreau) =>
-  a.colonne === b.colonne && a.ligne === b.ligne;
-
 export function commencerUnCouloir(
   grille: Grille,
   position: Position,
 ): Couloir {
   const carreau = carreauSous(position);
   return {
-    chemin: dedans(grille, carreau) ? [carreau] : [],
+    chemin: carreauDansLaGrille(grille, carreau) ? [carreau] : [],
     grille,
     derniere: position,
   };
@@ -85,14 +86,14 @@ export function prolongerLeCouloir(
   const de = couloir.derniere;
   const pas = Math.max(
     1,
-    Math.ceil(Math.hypot(position.x - de.x, position.y - de.y) / PAS),
+    Math.ceil(Math.hypot(position.x - de.x, position.y - de.y) / PAS_DU_DOIGT),
   );
   const ajouter = (carreau: Carreau) => {
     const nouveau = [...chemin, carreau];
     if (chemin.length === 1) {
-      grille = agrandirPourLaCase(grille, chemin[0].colonne, chemin[0].ligne);
+      grille = agrandirPourLaCase(grille, chemin[0]);
     }
-    grille = agrandirPourLaCase(grille, carreau.colonne, carreau.ligne);
+    grille = agrandirPourLaCase(grille, carreau);
     chemin = nouveau;
   };
   for (let i = 1; i <= pas; i++) {
@@ -101,7 +102,7 @@ export function prolongerLeCouloir(
       y: de.y + ((position.y - de.y) * i) / pas,
     };
     const carreau = carreauSous(ici);
-    if (!dedans(grille, carreau)) continue;
+    if (!carreauDansLaGrille(grille, carreau)) continue;
     const dernier = chemin.at(-1);
     if (!dernier) {
       chemin = [carreau];
@@ -115,7 +116,7 @@ export function prolongerLeCouloir(
       const candidats = [
         { colonne: carreau.colonne, ligne: dernier.ligne },
         { colonne: dernier.colonne, ligne: carreau.ligne },
-      ].filter((c) => dedans(grille, c));
+      ].filter((c) => carreauDansLaGrille(grille, c));
       const distance = (c: Carreau) =>
         Math.hypot(ici.x - (c.colonne + 0.5), ici.y - (c.ligne + 0.5));
       const choisi = candidats.sort((a, b) => distance(a) - distance(b))[0];
@@ -131,7 +132,11 @@ export function prolongerLeCouloir(
 }
 
 /** Le côté d'un carreau, vers (dc, dl) : (0,-1) nord, (0,1) sud, (-1,0) ouest, (1,0) est. */
-function cote({ colonne, ligne }: Carreau, dc: number, dl: number): Bord {
+function coteDuCarreau(
+  { colonne, ligne }: Carreau,
+  dc: number,
+  dl: number,
+): Bord {
   if (dc === 1) return { sens: "vertical", colonne: colonne + 1, ligne };
   if (dc === -1) return { sens: "vertical", colonne, ligne };
   return dl === 1
@@ -139,14 +144,14 @@ function cote({ colonne, ligne }: Carreau, dc: number, dl: number): Bord {
     : { sens: "horizontal", colonne, ligne };
 }
 
-const COTES: [number, number][] = [
+const DIRECTIONS: [number, number][] = [
   [0, -1],
   [0, 1],
   [-1, 0],
   [1, 0],
 ];
 
-const sans = (bords: readonly Bord[], retires: readonly Bord[]) =>
+const sansLesBords = (bords: readonly Bord[], retires: readonly Bord[]) =>
   bords.filter((b) => !retires.some((r) => memeBord(b, r)));
 
 const sansDoublons = (bords: Bord[]) =>
@@ -154,58 +159,53 @@ const sansDoublons = (bords: Bord[]) =>
 
 /**
  * Les cases et les murs après le couloir, et ce qui a changé (pour « Annuler »).
- * Sans effet de bord ; un chemin d'un seul carreau ne change rien.
+ * Sans effet de bord ; un chemin d'un seul carreau ne pose que sa case.
  */
 export function appliquerLeCouloir(
   cases: readonly Case[],
   murs: readonly Bord[],
   { chemin }: Pick<Couloir, "chemin">,
 ): { cases: Case[]; murs: Bord[]; changement: ChangementDeCouloir } {
-  if (chemin.length < 2) {
-    return {
-      cases: cases as Case[],
-      murs: murs as Bord[],
-      changement: { casesPosees: [], mursPoses: [], mursEfface: [] },
-    };
-  }
   const traverses: Bord[] = [];
   const voulus: Bord[] = [];
-  chemin.forEach((carreau, i) => {
-    const avant = chemin[i - 1];
-    const apres = chemin[i + 1];
-    const ouverts: Bord[] = [];
-    for (const voisin of [avant, apres]) {
-      if (!voisin) continue;
-      const dc = voisin.colonne - carreau.colonne;
-      const dl = voisin.ligne - carreau.ligne;
-      ouverts.push(cote(carreau, dc, dl));
-      // Au bout du trait, le côté opposé à l'unique voisin reste ouvert.
-      if (!avant || !apres) ouverts.push(cote(carreau, -dc, -dl));
-    }
-    if (apres) traverses.push(ouverts.at(avant ? 1 : 0)!);
-    for (const [dc, dl] of COTES) {
-      const bord = cote(carreau, dc, dl);
-      if (!ouverts.some((o) => memeBord(o, bord))) voulus.push(bord);
-    }
-  });
+  // Un chemin d'un seul carreau (un appui) ne pose que sa case, sans mur.
+  if (chemin.length >= 2)
+    chemin.forEach((carreau, i) => {
+      const avant = chemin[i - 1];
+      const apres = chemin[i + 1];
+      const ouverts: Bord[] = [];
+      for (const voisin of [avant, apres]) {
+        if (!voisin) continue;
+        const dc = voisin.colonne - carreau.colonne;
+        const dl = voisin.ligne - carreau.ligne;
+        ouverts.push(coteDuCarreau(carreau, dc, dl));
+        // Au bout du trait, le côté opposé à l'unique voisin reste ouvert.
+        if (!avant || !apres) ouverts.push(coteDuCarreau(carreau, -dc, -dl));
+      }
+      if (apres) traverses.push(ouverts.at(avant ? 1 : 0)!);
+      for (const [dc, dl] of DIRECTIONS) {
+        const bord = coteDuCarreau(carreau, dc, dl);
+        if (!ouverts.some((o) => memeBord(o, bord))) voulus.push(bord);
+      }
+    });
   const effaces = sansDoublons(traverses);
-  const poses = sansDoublons(sans(voulus, effaces)).filter(
+  const poses = sansDoublons(sansLesBords(voulus, effaces)).filter(
     (b) => !murs.some((m) => memeBord(m, b)),
   );
-  const mursEfface = effaces.filter((b) => murs.some((m) => memeBord(m, b)));
+  const mursEffaces = effaces.filter((b) => murs.some((m) => memeBord(m, b)));
 
   let apresCases = cases as Case[];
   const casesPosees: Carreau[] = [];
-  for (const { colonne, ligne } of chemin) {
-    if (!laCase(apresCases, colonne, ligne)) {
-      casesPosees.push({ colonne, ligne });
-      apresCases = poserLaCase(apresCases, colonne, ligne);
+  for (const carreau of chemin) {
+    if (!laCase(apresCases, carreau.colonne, carreau.ligne)) {
+      casesPosees.push(carreau);
+      apresCases = poserLaCase(apresCases, carreau);
     }
   }
   return {
     cases: apresCases,
-    murs: [...sans(murs, mursEfface), ...poses],
-    changement: { casesPosees, mursPoses: poses, mursEfface },
+    murs: [...sansLesBords(murs, mursEffaces), ...poses],
+    changement: { casesPosees, mursPoses: poses, mursEffaces },
   };
 }
 
@@ -216,9 +216,9 @@ export function appliquerLeCouloir(
 export function defaireLeCouloir(
   cases: readonly Case[],
   murs: readonly Bord[],
-  { casesPosees, mursPoses, mursEfface }: ChangementDeCouloir,
+  { casesPosees, mursPoses, mursEffaces }: ChangementDeCouloir,
 ): { cases: Case[]; murs: Bord[] } {
-  const rendus = mursEfface.filter((b) => !murs.some((m) => memeBord(m, b)));
+  const rendus = mursEffaces.filter((b) => !murs.some((m) => memeBord(m, b)));
   return {
     cases: cases.filter(
       (c) =>
@@ -226,6 +226,6 @@ export function defaireLeCouloir(
         c.note !== "" ||
         !casesPosees.some((p) => memeCarreau(p, c)),
     ),
-    murs: [...sans(murs, mursPoses), ...rendus],
+    murs: [...sansLesBords(murs, mursPoses), ...rendus],
   };
 }

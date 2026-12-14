@@ -50,7 +50,7 @@ const TOLERANCE_D_UN_BORD = 0.35;
  */
 const RAYON_D_UN_POINT = 0.5;
 /** Entre deux positions du doigt, on regarde tous les 0,05 case : aucun point sauté. */
-const PAS = 0.05;
+const PAS_DU_DOIGT = 0.05;
 
 interface Point {
   colonne: number;
@@ -73,6 +73,14 @@ export interface Trait {
   readonly mode: Changement["mode"] | null;
   /** Les bords changés jusqu'ici, dans l'ordre du trait. */
   readonly bords: readonly Bord[];
+}
+
+/** Les deux listes ont les mêmes bords, dans n'importe quel ordre. */
+export function memesBords(a: readonly Bord[], b: readonly Bord[]): boolean {
+  return (
+    a.length === b.length &&
+    a.every((bord) => b.some((autre) => memeBord(autre, bord)))
+  );
 }
 
 export function memeBord(a: Bord, b: Bord): boolean {
@@ -194,7 +202,7 @@ export function prolongerLeTrait(trait: Trait, position: Position): Trait {
   const { x: x0, y: y0 } = trait.derniere;
   const etapes = Math.max(
     1,
-    Math.ceil(Math.hypot(position.x - x0, position.y - y0) / PAS),
+    Math.ceil(Math.hypot(position.x - x0, position.y - y0) / PAS_DU_DOIGT),
   );
   let suite: Trait = { ...trait, derniere: position };
   for (let n = 1; n <= etapes; n++) {
@@ -354,8 +362,17 @@ export function agrandirLaGrille(
   return { colonne, ligne, colonnes, lignes };
 }
 
+/** Un carreau de la grille, en coordonnées du plan. */
+export interface Carreau {
+  colonne: number;
+  ligne: number;
+}
+
+export const memeCarreau = (a: Carreau, b: Carreau) =>
+  a.colonne === b.colonne && a.ligne === b.ligne;
+
 /** Les quatre bords d'une case : haut, bas, gauche, droite. */
-export function bordsDeLaCase(colonne: number, ligne: number): Bord[] {
+export function bordsDeLaCase({ colonne, ligne }: Carreau): Bord[] {
   return [
     { sens: "horizontal", colonne, ligne },
     { sens: "horizontal", colonne, ligne: ligne + 1 },
@@ -368,14 +385,10 @@ export function bordsDeLaCase(colonne: number, ligne: number): Bord[] {
  * La grille d'une case posée : comme un mur, une case à un carreau du bord ou
  * moins la fait grandir. Son étendue est celle de ses quatre bords.
  */
-export function agrandirPourLaCase(
-  grille: Grille,
-  colonne: number,
-  ligne: number,
-): Grille {
+export function agrandirPourLaCase(grille: Grille, carreau: Carreau): Grille {
   return agrandirLaGrille(grille, {
     mode: "pose",
-    bords: bordsDeLaCase(colonne, ligne),
+    bords: bordsDeLaCase(carreau),
   });
 }
 

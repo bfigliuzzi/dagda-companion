@@ -50,11 +50,10 @@
   } from "./couloirs";
   import { COTE_D_UNE_CASE, type Grille } from "./plans";
   import {
+    defilementAuBord,
     deplacerLaVue,
-    DELAI_AU_BORD,
-    poussee,
-    TREMBLEMENT,
-    VITESSE_AU_BORD,
+    doigtABouge,
+    positionApresDefilement,
     vueDOuverture,
     vueDOuvertureSur,
     vueQuiDegageLaCase,
@@ -77,8 +76,8 @@
     ongrille?: (grille: Grille) => void;
     /** Un couloir tracé d'un glissé en mode Cases : les carreaux que le doigt a traversés. */
     oncouloir?: (chemin: readonly Carreau[]) => void;
-    /** Le lecteur a touché une case (coordonnées du plan). */
-    oncase?: (colonne: number, ligne: number) => void;
+    /** Le lecteur a touché un carreau, vide ou déjà une case (coordonnées du plan). */
+    oncase?: (carreau: Carreau) => void;
   }
 
   let {
@@ -208,19 +207,17 @@
    */
   let doigtDuTrait = { x: 0, y: 0 };
   /** Où le doigt s'est arrêté, et depuis quand (ms) : un doigt qui passe ne fait pas défiler. */
-  let ancre = { x: 0, y: 0 };
+  let dernierArret = { x: 0, y: 0 };
   let immobileDepuis = 0;
   let positionDuTrait: Position = { x: 0, y: 0 };
-  let image = 0;
+  /** L'identifiant de la prochaine image demandée, 0 si aucune. */
+  let imageDemandee = 0;
 
   function retenir(evenement: PointerEvent): Position {
     const ici = position(evenement);
     doigtDuTrait = { x: evenement.clientX, y: evenement.clientY };
-    if (
-      Math.hypot(doigtDuTrait.x - ancre.x, doigtDuTrait.y - ancre.y) >
-      TREMBLEMENT
-    ) {
-      ancre = doigtDuTrait;
+    if (doigtABouge(dernierArret, doigtDuTrait)) {
+      dernierArret = doigtDuTrait;
       immobileDepuis = performance.now();
     }
     positionDuTrait = ici;
@@ -236,30 +233,30 @@
    * la grille, qui s'arrête donc à 45 cases.
    */
   function defilerAuBord(maintenant: number, avant: number) {
-    image = 0;
+    imageDemandee = 0;
     if (!trait && !couloir) return;
     const { left, top } = cadre.getBoundingClientRect();
-    const pousse = poussee(
+    const glisse = defilementAuBord(
       { x: doigtDuTrait.x - left, y: doigtDuTrait.y - top },
       tailleDuCadre(),
+      immobileDepuis,
+      maintenant,
+      avant,
     );
-    const attendu = maintenant - immobileDepuis < DELAI_AU_BORD;
-    if (!attendu && (pousse.x !== 0 || pousse.y !== 0)) {
-      const pas = (VITESSE_AU_BORD * Math.min(maintenant - avant, 50)) / 1000;
+    if (glisse.x !== 0 || glisse.y !== 0) {
       const apres = deplacerLaVue(
         vue,
-        { x: -pousse.x * pas, y: -pousse.y * pas },
+        { x: -glisse.x, y: -glisse.y },
         grille,
         tailleDuCadre(),
       );
-      positionDuTrait = {
-        x: positionDuTrait.x + (apres.x - vue.x) / COTE_D_UNE_CASE,
-        y: positionDuTrait.y + (apres.y - vue.y) / COTE_D_UNE_CASE,
-      };
+      positionDuTrait = positionApresDefilement(positionDuTrait, vue, apres);
       vue = apres;
       avancerLeTrait(positionDuTrait);
     }
-    image = requestAnimationFrame((suite) => defilerAuBord(suite, maintenant));
+    imageDemandee = requestAnimationFrame((suite) =>
+      defilerAuBord(suite, maintenant),
+    );
   }
 
   /** Le doigt est maintenant à `position` : le trait ou le couloir la suit, et la grille grandit. */
@@ -279,11 +276,13 @@
   }
 
   function surveillerLeBord() {
-    if (image) return;
-    image = requestAnimationFrame((debut) => defilerAuBord(debut + 16, debut));
+    if (imageDemandee) return;
+    imageDemandee = requestAnimationFrame((debut) =>
+      defilerAuBord(debut + 16, debut),
+    );
   }
 
-  $effect(() => () => cancelAnimationFrame(image));
+  $effect(() => () => cancelAnimationFrame(imageDemandee));
 
   /** La capture peut être refusée (pointeur déjà relâché, jsdom) : le geste se fait sans elle. */
   function capturer(evenement: PointerEvent, id: number) {
@@ -317,7 +316,7 @@
         } else {
           couloir = commencerUnCouloir(grille, retenir(evenement));
         }
-        ancre = doigtDuTrait;
+        dernierArret = doigtDuTrait;
         immobileDepuis = performance.now();
         surveillerLeBord();
         break;
@@ -340,7 +339,7 @@
           } else if (chemin.length === 1 && doigts.aGlisse()) {
             // Glissé de plus de 10 px resté dans un carreau : le `click` n'ouvrira
             // rien, ce glissé vaut un appui.
-            oncase?.(chemin[0].colonne, chemin[0].ligne);
+            oncase?.(chemin[0]);
           }
         }
         break;
@@ -360,9 +359,9 @@
     suivre(intention, evenement);
   }
 
-  function ouvrirSiAppui(colonne: number, ligne: number, detail: number) {
+  function ouvrirSiAppui(carreau: Carreau, detail: number) {
     if (doigts.cliquer(detail).quoi === "ouvrir la case") {
-      oncase?.(colonne, ligne);
+      oncase?.(carreau);
     }
   }
 </script>
