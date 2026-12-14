@@ -18,7 +18,8 @@
  * du doigt, qui ouvre : le panneau et son voile n'existent qu'après, sinon le
  * `click` du même appui tomberait sur le voile et le fermerait aussitôt. Le
  * clavier et les lecteurs d'écran cliquent sans doigt (`detail` à 0) : ils
- * ouvrent toujours.
+ * ouvrent toujours. Un glissé de plus de 10 px qui n'a pas quitté son carreau vaut
+ * pourtant un appui : GrilleDuPlan ouvre la case elle-même (`aGlisse`).
  *
  * La capture du pointeur fait suivre un doigt même hors du cadre. En mode
  * Cases, un doigt seul n'est pas capturé : la capture ferait recevoir le
@@ -65,6 +66,8 @@ export interface DoigtsSurLePlan {
   lever(pointeur: Pointeur): Intention;
   /** `pointercancel` : le navigateur reprend la main (appel, geste système). */
   abandonner(pointeur: Pointeur): Intention;
+  /** Le doigt a glissé de plus de 10 px (ou un second s'est posé) depuis qu'il s'est posé : ce n'est plus un appui. */
+  aGlisse(): boolean;
   /** Le `click` d'un bouton de case ; `detail` vaut 0 sans doigt (clavier, lecteur d'écran). */
   cliquer(detail: number): Intention;
 }
@@ -166,6 +169,10 @@ export function doigtsSurLePlan(): DoigtsSurLePlan {
       aGlisse = true;
       oublier(id);
       return etaitLeTrait ? { quoi: "abandonner le trait" } : RIEN;
+    },
+
+    aGlisse() {
+      return aGlisse;
     },
 
     cliquer(detail) {

@@ -695,6 +695,15 @@ describe("poser et retirer une case d'un appui", () => {
     ).toBeNull();
   });
 
+  it("un glissé de plus de 10 px qui reste dans un carreau vide fait comme un appui : une case sans mur, et son panneau", async () => {
+    await ouvrirEnModeCases();
+    await glisser([3.1, 3.1], [3.9, 3.8]);
+
+    expect(screen.getByRole("dialog")).toHaveAccessibleName("Case 4-4");
+    expect(enregistre().cases).toEqual([caseVide(3, 3)]);
+    expect(enregistre().murs).toEqual([]);
+  });
+
   it("une case se voit par un voile, même sans numéro, sans note ni mur", async () => {
     await ouvrirEnModeCases();
     expect(voiles()).toHaveLength(0);

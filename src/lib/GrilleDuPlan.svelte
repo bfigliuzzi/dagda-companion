@@ -335,7 +335,13 @@
           avancerLeTrait(position(evenement));
           const chemin = couloir.chemin;
           couloir = null;
-          if (chemin.length >= 2) oncouloir?.(chemin);
+          if (chemin.length >= 2) {
+            oncouloir?.(chemin);
+          } else if (chemin.length === 1 && doigts.aGlisse()) {
+            // Glissé de plus de 10 px resté dans un carreau : le `click` n'ouvrira
+            // rien, ce glissé vaut un appui.
+            oncase?.(chemin[0].colonne, chemin[0].ligne);
+          }
         }
         break;
       case "abandonner le trait":
