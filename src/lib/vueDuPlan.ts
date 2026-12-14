@@ -185,3 +185,30 @@ function surUnAxe(
   const haut = Math.max(max, actuel);
   return Math.min(haut, Math.max(bas, voulu));
 }
+
+/** Largeur, en px, de la bande le long de chaque bord du cadre où un trait fait défiler la vue. */
+export const BANDE_DU_BORD = 44;
+
+/** Un doigt qui bouge de moins de 6 px est immobile. */
+export const TREMBLEMENT = 6;
+
+/** Le doigt doit être immobile ce temps, en ms, avant que la vue défile : tracer le long du bord d'une grille collée au cadre n'emporte pas la vue. */
+export const DELAI_AU_BORD = 250;
+
+/** Vitesse du défilement automatique, en px par seconde. */
+export const VITESSE_AU_BORD = 300;
+
+/**
+ * Où pousse un doigt du trait, à `doigt` px du coin du cadre : -1 vers le haut
+ * ou la gauche, 1 vers le bas ou la droite, 0 hors de la bande de 44 px. Un
+ * cadre sans taille (pas encore mesuré) ne pousse jamais.
+ */
+export function poussee(
+  doigt: { x: number; y: number },
+  taille: Taille,
+): { x: number; y: number } {
+  if (taille.largeur <= 0 || taille.hauteur <= 0) return { x: 0, y: 0 };
+  const sens = (valeur: number, cadre: number) =>
+    valeur < BANDE_DU_BORD ? -1 : valeur > cadre - BANDE_DU_BORD ? 1 : 0;
+  return { x: sens(doigt.x, taille.largeur), y: sens(doigt.y, taille.hauteur) };
+}

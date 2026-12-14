@@ -242,7 +242,7 @@ test("un vrai doigt décalé de 20 px de la ligne de points pose les murs, et fa
     [coin.x + 8 * 44 + 20, coin.y + 2 * 44],
     [coin.x + 8 * 44 + 20, coin.y + 3 * 44],
   );
-  await expect(grille).toHaveAccessibleName(/10 colonnes sur 8 lignes/);
+  await expect(grille).toHaveAccessibleName(/10 colonnes sur 9 lignes/);
   await expect(murs).toHaveCount(6);
 
   // 20 px au-dessus du bord du haut : des lignes s'ajoutent (et une colonne à gauche : le mur touche la première colonne).
@@ -494,4 +494,93 @@ test("un plan de 45 × 45 reste fluide : un long glissé tactile suit le doigt",
   });
   await expect(grille.locator('line[data-etat="mur"]')).toHaveCount(6);
   expect(Date.now() - debut).toBeLessThan(3000);
+});
+
+for (const [cote, dx, dy] of [
+  ["le haut", 0, -1],
+  ["le bas", 0, 1],
+  ["la gauche", -1, 0],
+  ["la droite", 1, 0],
+] as const) {
+  test(`un vrai doigt qui s'arrête dans la bande de 44 px près de ${cote} fait défiler la vue : un mur de 20 carreaux se trace d'un seul glissé`, async ({
+    page,
+  }) => {
+    await page.goto("/");
+    await page.getByRole("button", { name: "Nouveau plan" }).click();
+    await page.getByLabel("Nom du plan").fill("Couloir");
+    await page.getByRole("button", { name: "Créer le plan" }).click();
+    await page.getByRole("button", { name: "Couloir" }).click();
+
+    const grille = page.getByRole("img", { name: /Grille du plan/ });
+    const cadre = (await page.getByTestId("vue-du-plan").boundingBox())!;
+    const coin = (await grille.boundingBox())!;
+    const cdp = await page.context().newCDPSession(page);
+    const toucher = (
+      type: "touchStart" | "touchMove" | "touchEnd",
+      x: number,
+      y: number,
+    ) =>
+      cdp.send("Input.dispatchTouchEvent", {
+        type,
+        touchPoints: type === "touchEnd" ? [] : [{ x, y, id: 1 }],
+      });
+
+    // Du point (4, 4), au centre de la grille, vers le bord du cadre, le long
+    // de la ligne de points ; le doigt s'arrête à 20 px du bord.
+    const depart = { x: coin.x + 4 * 44, y: coin.y + 4 * 44 };
+    const arrivee = {
+      x: dx < 0 ? cadre.x + 20 : dx > 0 ? cadre.x + cadre.width - 20 : depart.x,
+      y:
+        dy < 0 ? cadre.y + 20 : dy > 0 ? cadre.y + cadre.height - 20 : depart.y,
+    };
+    await toucher("touchStart", depart.x, depart.y);
+    const pas = Math.ceil(
+      Math.hypot(arrivee.x - depart.x, arrivee.y - depart.y) / 10,
+    );
+    for (let i = 1; i <= pas; i++) {
+      await toucher(
+        "touchMove",
+        depart.x + ((arrivee.x - depart.x) * i) / pas,
+        depart.y + ((arrivee.y - depart.y) * i) / pas,
+      );
+    }
+    // Le doigt ne bouge plus : la vue défile seule, et le mur suit.
+    await expect
+      .poll(() => grille.locator('line[data-etat="mur"]').count(), {
+        timeout: 10000,
+      })
+      .toBeGreaterThanOrEqual(20);
+    await toucher("touchEnd", 0, 0);
+  });
+}
+
+test("hors d'un trait, un doigt dans la bande du bord ne fait pas défiler la vue", async ({
+  page,
+}) => {
+  await page.goto("/");
+  await page.getByRole("button", { name: "Nouveau plan" }).click();
+  await page.getByLabel("Nom du plan").fill("Calme");
+  await page.getByRole("button", { name: "Créer le plan" }).click();
+  await page.getByRole("button", { name: "Calme" }).click();
+
+  const grille = page.getByRole("img", { name: /Grille du plan/ });
+  const cadre = (await page.getByTestId("vue-du-plan").boundingBox())!;
+  await page.waitForTimeout(300);
+  const avant = (await grille.boundingBox())!;
+  const cdp = await page.context().newCDPSession(page);
+  // Deux doigts posés dans la bande, immobiles : ils font défiler le plan s'ils
+  // bougent, mais rien ne le pousse tout seul.
+  await cdp.send("Input.dispatchTouchEvent", {
+    type: "touchStart",
+    touchPoints: [
+      { x: cadre.x + 10, y: cadre.y + 100, id: 1 },
+      { x: cadre.x + 10, y: cadre.y + 200, id: 2 },
+    ],
+  });
+  await page.waitForTimeout(1000);
+  await cdp.send("Input.dispatchTouchEvent", {
+    type: "touchEnd",
+    touchPoints: [],
+  });
+  expect(await grille.boundingBox()).toEqual(avant);
 });

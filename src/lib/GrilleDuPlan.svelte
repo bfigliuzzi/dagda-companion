@@ -43,6 +43,10 @@
   import { COTE_D_UNE_CASE, type Grille } from "./plans";
   import {
     deplacerLaVue,
+    DELAI_AU_BORD,
+    poussee,
+    TREMBLEMENT,
+    VITESSE_AU_BORD,
     vueDOuverture,
     vueDOuvertureSur,
     vueQuiDegageLaCase,
@@ -169,6 +173,73 @@
     };
   }
 
+  /**
+   * Le doigt du trait à l'écran, et sa position dans le plan, en cases. Le
+   * défilement au bord les garde : le doigt ne bouge pas, mais la vue oui.
+   */
+  let doigtDuTrait = { x: 0, y: 0 };
+  /** Où le doigt s'est arrêté, et depuis quand (ms) : un doigt qui passe ne fait pas défiler. */
+  let ancre = { x: 0, y: 0 };
+  let immobileDepuis = 0;
+  let positionDuTrait: Position = { x: 0, y: 0 };
+  let image = 0;
+
+  function retenir(evenement: PointerEvent): Position {
+    const ici = position(evenement);
+    doigtDuTrait = { x: evenement.clientX, y: evenement.clientY };
+    if (
+      Math.hypot(doigtDuTrait.x - ancre.x, doigtDuTrait.y - ancre.y) >
+      TREMBLEMENT
+    ) {
+      ancre = doigtDuTrait;
+      immobileDepuis = performance.now();
+    }
+    positionDuTrait = ici;
+    return ici;
+  }
+
+  /**
+   * Pendant un trait, un doigt immobile (depuis 0,25 s) à moins de 44 px d'un
+   * bord du cadre fait défiler la vue de ce côté, image par image. Le doigt est resté où il est :
+   * c'est le plan qui passe dessous, donc sa position dans le plan avance de ce
+   * que la vue a avancé. Le trait la suit et la grille grandit (ticket 07). La
+   * vue reste dans ses limites (`deplacerLaVue`) : une case au-delà du bord de
+   * la grille, qui s'arrête donc à 45 cases.
+   */
+  function defilerAuBord(maintenant: number, avant: number) {
+    image = 0;
+    if (!trait) return;
+    const { left, top } = cadre.getBoundingClientRect();
+    const pousse = poussee(
+      { x: doigtDuTrait.x - left, y: doigtDuTrait.y - top },
+      tailleDuCadre(),
+    );
+    const attendu = maintenant - immobileDepuis < DELAI_AU_BORD;
+    if (!attendu && (pousse.x !== 0 || pousse.y !== 0)) {
+      const pas = (VITESSE_AU_BORD * Math.min(maintenant - avant, 50)) / 1000;
+      const apres = deplacerLaVue(
+        vue,
+        { x: -pousse.x * pas, y: -pousse.y * pas },
+        grille,
+        tailleDuCadre(),
+      );
+      positionDuTrait = {
+        x: positionDuTrait.x + (apres.x - vue.x) / COTE_D_UNE_CASE,
+        y: positionDuTrait.y + (apres.y - vue.y) / COTE_D_UNE_CASE,
+      };
+      vue = apres;
+      trait = grandirAvecLeTrait(prolongerLeTrait(trait, positionDuTrait));
+    }
+    image = requestAnimationFrame((suite) => defilerAuBord(suite, maintenant));
+  }
+
+  function surveillerLeBord() {
+    if (image) return;
+    image = requestAnimationFrame((debut) => defilerAuBord(debut + 16, debut));
+  }
+
+  $effect(() => () => cancelAnimationFrame(image));
+
   /** La capture peut être refusée (pointeur déjà relâché, jsdom) : le geste se fait sans elle. */
   function capturer(evenement: PointerEvent, id: number) {
     try {
@@ -196,12 +267,15 @@
   function suivre(intention: Intention, evenement: PointerEvent) {
     switch (intention.quoi) {
       case "commencer le trait":
-        trait = commencerUnTrait(murs, grille, position(evenement));
+        trait = commencerUnTrait(murs, grille, retenir(evenement));
+        ancre = doigtDuTrait;
+        immobileDepuis = performance.now();
+        surveillerLeBord();
         break;
       case "prolonger le trait":
         if (trait) {
           trait = grandirAvecLeTrait(
-            prolongerLeTrait(trait, position(evenement)),
+            prolongerLeTrait(trait, retenir(evenement)),
           );
         }
         break;

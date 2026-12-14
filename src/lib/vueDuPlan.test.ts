@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import type { Grille } from "./plans";
 import {
   deplacerLaVue,
+  poussee,
   vueCentreeSur,
   vueDOuverture,
   vueDOuvertureSur,
@@ -166,5 +167,29 @@ describe("faire défiler la vue", () => {
       y: 100,
     });
     expect(deplacerLaVue(loin, { x: -30, y: 0 }, grand, cadre)).toEqual(loin);
+  });
+});
+
+describe("la poussée du bord", () => {
+  const taille = { largeur: 400, hauteur: 500 };
+
+  it("un doigt à moins de 44 px d'un bord pousse la vue dans ce sens", () => {
+    expect(poussee({ x: 43, y: 250 }, taille)).toEqual({ x: -1, y: 0 });
+    expect(poussee({ x: 357, y: 250 }, taille)).toEqual({ x: 1, y: 0 });
+    expect(poussee({ x: 200, y: 10 }, taille)).toEqual({ x: 0, y: -1 });
+    expect(poussee({ x: 200, y: 460 }, taille)).toEqual({ x: 0, y: 1 });
+  });
+
+  it("à 44 px du bord ou plus, ou au coin, rien ou les deux axes", () => {
+    expect(poussee({ x: 44, y: 250 }, taille)).toEqual({ x: 0, y: 0 });
+    expect(poussee({ x: 200, y: 456 }, taille)).toEqual({ x: 0, y: 0 });
+    expect(poussee({ x: 5, y: 495 }, taille)).toEqual({ x: -1, y: 1 });
+  });
+
+  it("un cadre qui n'a pas de taille (pas encore mesuré) ne pousse jamais", () => {
+    expect(poussee({ x: 0, y: 0 }, { largeur: 0, hauteur: 0 })).toEqual({
+      x: 0,
+      y: 0,
+    });
   });
 });

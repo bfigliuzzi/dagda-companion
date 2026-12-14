@@ -639,3 +639,96 @@ describe("numéroter et annoter une case", () => {
     expect(caseNommee("Case 1-3, chapitre 5")).toBeInTheDocument();
   });
 });
+
+describe("la vue suit le doigt jusqu'au bord", () => {
+  /** Un cadre de 400 × 300 px collé en haut à gauche : jsdom ne mesure rien. */
+  function mesurerLeCadre() {
+    const cadre = screen.getByTestId("vue-du-plan");
+    Object.defineProperty(cadre, "clientWidth", { value: 400 });
+    Object.defineProperty(cadre, "clientHeight", { value: 300 });
+    cadre.getBoundingClientRect = () =>
+      ({ left: 0, top: 0, width: 400, height: 300 }) as DOMRect;
+  }
+  const decalage = () =>
+    (screen.getByTestId("vue-du-plan").firstElementChild as HTMLElement).style
+      .transform;
+  const doigtEnPixels = (x: number, y: number) => ({
+    pointerId: 1,
+    pointerType: "touch",
+    isPrimary: true,
+    clientX: x,
+    clientY: y,
+  });
+  const attendre = (ms: number) => vi.advanceTimersByTimeAsync(ms);
+
+  beforeEach(() =>
+    vi.useFakeTimers({ toFake: ["requestAnimationFrame", "performance"] }),
+  );
+  afterEach(() => vi.useRealTimers());
+
+  it("un doigt immobile à moins de 44 px du bord gauche fait défiler la vue, et le mur continue de suivre le doigt", async () => {
+    enregistrerAventure({ plans: [unPlan()] });
+    await ouvrirLePlan();
+    mesurerLeCadre();
+
+    await fireEvent.pointerDown(grille(), doigtEnPixels(300, 200));
+    await fireEvent.pointerMove(grille(), doigtEnPixels(20, 200));
+    await attendre(3000);
+    await fireEvent.pointerUp(grille(), doigtEnPixels(20, 200));
+
+    const murs = mursEnregistres();
+    // Un mur d'au moins 20 carreaux, tracé sans que le doigt ne bouge.
+    expect(murs.length).toBeGreaterThanOrEqual(20);
+    expect(Math.min(...murs.map((mur) => mur.colonne))).toBeLessThanOrEqual(
+      -10,
+    );
+  });
+
+  it("la vue ne défile plus quand le doigt quitte la bande, et ne défile jamais sans trait", async () => {
+    enregistrerAventure({ plans: [unPlan()] });
+    await ouvrirLePlan();
+    mesurerLeCadre();
+
+    const avant = decalage();
+    await attendre(1000);
+    expect(decalage()).toBe(avant);
+
+    await fireEvent.pointerDown(grille(), doigtEnPixels(300, 200));
+    await fireEvent.pointerMove(grille(), doigtEnPixels(20, 200));
+    await attendre(500);
+    await fireEvent.pointerMove(grille(), doigtEnPixels(200, 200));
+    const dehors = decalage();
+    await attendre(1000);
+    expect(decalage()).toBe(dehors);
+    await fireEvent.pointerUp(grille(), doigtEnPixels(200, 200));
+    await attendre(1000);
+    expect(decalage()).toBe(dehors);
+  });
+
+  it("un doigt qui ne fait que passer dans la bande, sans s'y arrêter, ne fait pas défiler", async () => {
+    enregistrerAventure({ plans: [unPlan()] });
+    await ouvrirLePlan();
+    mesurerLeCadre();
+
+    await fireEvent.pointerDown(grille(), doigtEnPixels(300, 200));
+    await fireEvent.pointerMove(grille(), doigtEnPixels(20, 200));
+    const avant = decalage();
+    await attendre(150);
+    expect(decalage()).toBe(avant);
+    await fireEvent.pointerUp(grille(), doigtEnPixels(20, 200));
+  });
+
+  it("un trait vers le haut défile aussi, et la grille s'arrête à 45 lignes", async () => {
+    enregistrerAventure({ plans: [unPlan()] });
+    await ouvrirLePlan();
+    mesurerLeCadre();
+
+    await fireEvent.pointerDown(grille(), doigtEnPixels(100, 150));
+    await fireEvent.pointerMove(grille(), doigtEnPixels(100, 10));
+    await attendre(30000);
+    await fireEvent.pointerUp(grille(), doigtEnPixels(100, 10));
+
+    expect(grilleEnregistree().lignes).toBeLessThanOrEqual(45);
+    expect(grilleEnregistree().lignes).toBeGreaterThan(30);
+  });
+});
