@@ -84,6 +84,38 @@ describe("un glissé le long des points", () => {
     });
   });
 
+  it("pose les murs d'un doigt décalé de 0,5 carreau de la ligne de points, vers l'intérieur ou l'extérieur", () => {
+    const attendu = {
+      mode: "pose",
+      bords: [horizontal(1, 2), horizontal(2, 2), horizontal(3, 2)],
+    };
+    // 20 px = 0,45 carreau, de part et d'autre de la ligne y = 2.
+    for (const y of [2.45, 1.55]) {
+      expect(tracer([], { x: 1, y }, { x: 2.5, y }, { x: 4, y })).toEqual(
+        attendu,
+      );
+    }
+  });
+
+  it("pose le mur du bord avec un doigt décalé de 20 px vers l'extérieur, sur chaque côté", () => {
+    const dehors = -0.45;
+    const fin = 8 + 0.45;
+    expect(tracer([], { x: 1, y: dehors }, { x: 3, y: dehors })?.bords).toEqual(
+      [horizontal(1, 0), horizontal(2, 0)],
+    );
+    expect(tracer([], { x: 1, y: fin }, { x: 3, y: fin })?.bords).toEqual([
+      horizontal(1, 8),
+      horizontal(2, 8),
+    ]);
+    expect(tracer([], { x: dehors, y: 1 }, { x: dehors, y: 3 })?.bords).toEqual(
+      [vertical(0, 1), vertical(0, 2)],
+    );
+    expect(tracer([], { x: fin, y: 1 }, { x: fin, y: 3 })?.bords).toEqual([
+      vertical(8, 1),
+      vertical(8, 2),
+    ]);
+  });
+
   it("ne saute aucun bord quand le doigt va vite (deux positions éloignées)", () => {
     expect(tracer([], { x: 0, y: 0 }, { x: 0, y: 3 })?.bords).toEqual([
       vertical(0, 0),

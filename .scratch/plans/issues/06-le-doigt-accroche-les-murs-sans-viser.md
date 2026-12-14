@@ -8,7 +8,7 @@ Références : `.scratch/plans/spec.md` (Interaction, mode Murs).
 
 **Blocked by:** None (can start immediately)
 
-**Status:** ready-for-agent
+**Status:** done
 
 - [ ] Un glissé décalé de 20 px de la ligne de points, vers l'intérieur ou vers l'extérieur de la grille, pose les murs longés.
 - [ ] Sur le pourtour, un glissé décalé de 20 px vers l'extérieur pose le mur du bord et fait grandir la grille de ce côté.
