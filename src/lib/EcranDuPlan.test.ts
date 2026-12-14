@@ -213,19 +213,20 @@ describe("la barre du bas", () => {
     expect(barre.getByRole("button", { name: "Annuler" })).toBeInTheDocument();
   });
 
-  it("en mode Cases, un glissé ne trace rien ", async () => {
+  it("en mode Cases, un glissé pose un couloir sans ouvrir de panneau ; en mode Murs, le même glissé trace un mur", async () => {
     enregistrerAventure({ plans: [unPlan()] });
     const lecteur = await ouvrirLePlan();
     await lecteur.click(screen.getByRole("radio", { name: "Cases" }));
     expect(screen.getByRole("radio", { name: "Cases" })).toBeChecked();
 
-    await glisser([0, 0], [3, 0]);
-    expect(mursDessines()).toEqual([]);
+    await glisser([4.5, 4.5], [7.5, 4.5]);
+    expect(screen.getAllByRole("button", { name: /^Case / })).toHaveLength(4);
     expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
 
     await lecteur.click(screen.getByRole("radio", { name: "Murs" }));
-    await glisser([0, 0], [3, 0]);
-    expect(mursDessines()).toHaveLength(3);
+    const avant = mursDessines().length;
+    await glisser([2, 2], [4, 2]);
+    expect(mursDessines()).toHaveLength(avant + 2);
   });
 });
 
@@ -880,5 +881,133 @@ describe("la vue suit le doigt jusqu'au bord", () => {
 
     expect(grilleEnregistree().lignes).toBeLessThanOrEqual(45);
     expect(grilleEnregistree().lignes).toBeGreaterThan(30);
+  });
+});
+
+describe("tracer un couloir d'un seul glissé", () => {
+  const vertical = (colonne: number, ligne: number): Bord => ({
+    sens: "vertical",
+    colonne,
+    ligne,
+  });
+  const uneCase = (colonne: number, ligne: number): Case => ({
+    colonne,
+    ligne,
+    chapitre: null,
+    note: "",
+    ordre: 0,
+  });
+
+  async function ouvrirEnModeCases(plan: Partial<Plan> = {}) {
+    enregistrerAventure({ plans: [{ ...unPlan(), ...plan }] });
+    const lecteur = await ouvrirLePlan();
+    await lecteur.click(screen.getByRole("radio", { name: "Cases" }));
+    return lecteur;
+  }
+
+  /** Un doigt qui passe par le centre de chaque carreau (colonne, ligne). */
+  const couloir = (...carreaux: [number, number][]) =>
+    glisser(...carreaux.map(([c, l]): [number, number] => [c + 0.5, l + 0.5]));
+
+  const tri = (bords: Bord[]) =>
+    [...bords].sort((a, b) =>
+      `${a.sens}${a.colonne},${a.ligne}`.localeCompare(
+        `${b.sens}${b.colonne},${b.ligne}`,
+      ),
+    );
+  const casesEnregistrees = () =>
+    lireAventure(localStorage)!.plans[0].cases.map(
+      ({ colonne, ligne }) => [colonne, ligne] as const,
+    );
+  const nom = () => grille().getAttribute("aria-label");
+
+  it("du sud au nord sur cinq carreaux : cinq cases, murs est et ouest, bouts ouverts ; tout se retrouve au rechargement", async () => {
+    await ouvrirEnModeCases();
+    await couloir([4, 6], [4, 5], [4, 4], [4, 3], [4, 2]);
+
+    const attendus = [2, 3, 4, 5, 6].flatMap((l) => [
+      vertical(4, l),
+      vertical(5, l),
+    ]);
+    expect(tri(mursEnregistres())).toEqual(tri(attendus));
+    expect(casesEnregistrees()).toHaveLength(5);
+    expect(mursDessines()).toHaveLength(10);
+    expect(screen.getAllByRole("button", { name: /^Case / })).toHaveLength(5);
+
+    cleanup();
+    await ouvrirLePlan();
+    expect(mursDessines()).toHaveLength(10);
+    expect(tri(mursEnregistres())).toEqual(tri(attendus));
+  });
+
+  it("un virage laisse ouverts les côtés traversés et ferme les côtés extérieurs du coude", async () => {
+    await ouvrirEnModeCases();
+    await couloir([3, 5], [3, 4], [4, 4], [5, 4]);
+
+    const murs = mursEnregistres();
+    expect(murs).toContainEqual(vertical(3, 4)); // ouest du coude
+    expect(murs).toContainEqual(horizontal(3, 4)); // nord du coude
+    expect(murs).not.toContainEqual(horizontal(3, 5)); // le coude s'ouvre sur (3, 5)
+    expect(murs).not.toContainEqual(vertical(4, 4)); // et sur (4, 4)
+  });
+
+  it("un trait qui part d'une case déjà posée s'ouvre sur elle, et traverser un mur l'efface ; un glissé ne retire aucune case", async () => {
+    await ouvrirEnModeCases({
+      cases: [uneCase(4, 5), uneCase(1, 1)],
+      murs: [horizontal(4, 5), horizontal(4, 4)],
+    });
+    await couloir([4, 5], [4, 4], [4, 3]);
+
+    expect(mursEnregistres()).not.toContainEqual(horizontal(4, 5));
+    expect(mursEnregistres()).not.toContainEqual(horizontal(4, 4));
+    expect(casesEnregistrees()).toEqual(
+      expect.arrayContaining([
+        [4, 5],
+        [1, 1],
+        [4, 4],
+        [4, 3],
+      ]),
+    );
+    expect(casesEnregistrees()).toHaveLength(4);
+  });
+
+  it("« Annuler » défait le trait entier : cases posées, murs posés et murs effacés ; un glissé ne passe pas pour un appui", async () => {
+    await ouvrirEnModeCases({ murs: [horizontal(4, 4)] });
+    await couloir([4, 5], [4, 4], [4, 3]);
+    expect(casesEnregistrees()).toHaveLength(3);
+
+    await userEvent.click(annuler());
+
+    expect(casesEnregistrees()).toEqual([]);
+    expect(mursEnregistres()).toEqual([horizontal(4, 4)]);
+    expect(annuler()).toBeDisabled();
+  });
+
+  it("« Annuler » défait aussi l'appui qui a posé une case", async () => {
+    await ouvrirEnModeCases();
+    const doigt = { pointerId: 1, pointerType: "touch", isPrimary: true };
+    const carreau = screen.getByRole("button", { name: "Carreau 4-4, vide" });
+    await fireEvent.pointerDown(carreau, doigt);
+    await fireEvent.pointerUp(carreau, doigt);
+    await fireEvent.click(carreau, { detail: 1 });
+    await userEvent.click(screen.getByRole("button", { name: "Fermer" }));
+    expect(casesEnregistrees()).toHaveLength(1);
+
+    await userEvent.click(annuler());
+    expect(casesEnregistrees()).toEqual([]);
+  });
+
+  it("la grille grandit pendant le glissé, avant que le doigt se lève", async () => {
+    await ouvrirEnModeCases();
+    expect(nom()).toMatch(/8 colonnes sur 8 lignes/);
+    const [depart, ...suite] = [
+      [4.5, 6.5],
+      [4.5, 5.5],
+      [4.5, 6.5],
+    ] as [number, number][];
+    await fireEvent.pointerDown(grille(), doigt(...depart));
+    for (const p of suite) await fireEvent.pointerMove(grille(), doigt(...p));
+    expect(nom()).toMatch(/8 colonnes sur 9 lignes/);
+    await fireEvent.pointerUp(grille(), doigt(4.5, 6.5));
   });
 });

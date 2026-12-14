@@ -11,8 +11,8 @@
    * La barre fixe du bas porte le contrôle « Murs / Cases » et « Annuler ».
    * En mode Murs, un doigt trace ; en mode Cases, un appui sur une case ouvre
    * son panneau (PanneauDeCase), un carreau vide devient une case, et si la case passe sous le panneau, la vue la
-   * remonte au-dessus de lui (GrilleDuPlan, `degagerLaCase`). « Annuler » défait le dernier trait entier,
-   * sans rétrécir la grille. L'historique des traits tient à l'écran ouvert :
+   * remonte au-dessus de lui (GrilleDuPlan, `degagerLaCase`). « Annuler » défait le dernier trait entier
+   * (un couloir : ses cases et ses murs, posés ou effacés), sans rétrécir la grille. L'historique des traits tient à l'écran ouvert :
    * il repart à zéro quand on revient à la feuille.
    *
    * Le repère « vous êtes ici » (reperes.ts) est déjà à jour quand l'écran
@@ -36,6 +36,12 @@
     type Bord,
     type Changement,
   } from "./murs";
+  import {
+    appliquerLeCouloir,
+    defaireLeCouloir,
+    type Carreau,
+    type ChangementDeCouloir,
+  } from "./couloirs";
   import {
     definirLaCase,
     laCase,
@@ -82,14 +88,32 @@
   /** La case dont le panneau est ouvert, en coordonnées du plan. */
   let selection = $state<{ colonne: number; ligne: number } | null>(null);
   let outil = $state<"murs" | "cases">("murs");
-  /** Les traits de cet écran, du plus ancien au dernier. */
-  let traits = $state.raw<Changement[]>([]);
+  /**
+   * Les traits de cet écran, du plus ancien au dernier : un trait de murs, ou
+   * un couloir (cases et murs), appui sur un carreau vide compris.
+   */
+  type Trait = { murs: Changement } | { couloir: ChangementDeCouloir };
+  let traits = $state.raw<Trait[]>([]);
 
   function tracer(changement: Changement) {
     const grille = agrandirLaGrille(plan.grille, changement);
     if (grille !== plan.grille) ongrille(grille);
     onmurs(appliquerLeTrait(plan.murs, changement));
-    traits = [...traits, changement];
+    traits = [...traits, { murs: changement }];
+  }
+
+  /** Un glissé en mode Cases : les carreaux traversés deviennent des cases, avec leurs murs. */
+  function tracerLeCouloir(chemin: readonly Carreau[]) {
+    const apres = appliquerLeCouloir(plan.cases, plan.murs, { chemin });
+    // La grille a déjà grandi pendant le glissé (ongrille) ; ceci ne change rien.
+    if (apres.cases !== plan.cases) oncases(apres.cases);
+    if (
+      apres.murs.length !== plan.murs.length ||
+      apres.changement.mursEfface.length > 0
+    ) {
+      onmurs(apres.murs);
+    }
+    traits = [...traits, { couloir: apres.changement }];
   }
 
   function ecrireLaCase(contenu: Contenu) {
@@ -109,6 +133,16 @@
       const grille = agrandirPourLaCase(plan.grille, colonne, ligne);
       if (grille !== plan.grille) ongrille(grille);
       oncases(poserLaCase(plan.cases, colonne, ligne));
+      traits = [
+        ...traits,
+        {
+          couloir: {
+            casesPosees: [{ colonne, ligne }],
+            mursPoses: [],
+            mursEfface: [],
+          },
+        },
+      ];
     }
     selection = { colonne, ligne };
   }
@@ -133,7 +167,13 @@
   function annuler() {
     const dernier = traits.at(-1);
     if (!dernier) return;
-    onmurs(defaireLeTrait(plan.murs, dernier));
+    if ("murs" in dernier) {
+      onmurs(defaireLeTrait(plan.murs, dernier.murs));
+    } else {
+      const avant = defaireLeCouloir(plan.cases, plan.murs, dernier.couloir);
+      if (avant.cases.length !== plan.cases.length) oncases(avant.cases);
+      onmurs(avant.murs);
+    }
     traits = traits.slice(0, -1);
   }
 </script>
@@ -154,6 +194,7 @@
     actif={outil === "murs"}
     ontrait={tracer}
     ongrille={(agrandie) => ongrille(agrandie)}
+    oncouloir={tracerLeCouloir}
     oncase={toucherLaCase}
   />
   <div class="bas">

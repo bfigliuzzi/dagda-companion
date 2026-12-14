@@ -22,8 +22,9 @@
    * composant ne fait que convertir les pixels en cases et montrer le trait
    * pendant qu'il se fait. Le trait fini est remis à `ontrait`, qui l'applique
    * au plan. La grille, elle, grandit déjà pendant le trait (`ongrille`). Deux doigts, ou la molette d'une
-   * souris, font défiler. En mode Cases (`actif` faux), un appui sur une case
-   * l'ouvre (`oncase`).
+   * souris, font défiler. En mode Cases (`actif` faux), un doigt qui glisse
+   * trace un couloir (couloirs.ts), remis à `oncouloir` au lever ; un appui sur
+   * une case l'ouvre (`oncase`).
    */
   import { untrack } from "svelte";
   import {
@@ -40,6 +41,13 @@
     type Trait,
   } from "./murs";
   import type { Case } from "./cases";
+  import {
+    appliquerLeCouloir,
+    commencerUnCouloir,
+    prolongerLeCouloir,
+    type Carreau,
+    type Couloir,
+  } from "./couloirs";
   import { COTE_D_UNE_CASE, type Grille } from "./plans";
   import {
     deplacerLaVue,
@@ -67,6 +75,8 @@
     ontrait?: (changement: Changement) => void;
     /** Le trait en cours s'approche du bord : la grille grandit sans attendre le lever du doigt. */
     ongrille?: (grille: Grille) => void;
+    /** Un couloir tracé d'un glissé en mode Cases : les carreaux que le doigt a traversés. */
+    oncouloir?: (chemin: readonly Carreau[]) => void;
     /** Le lecteur a touché une case (coordonnées du plan). */
     oncase?: (colonne: number, ligne: number) => void;
   }
@@ -79,6 +89,7 @@
     actif = true,
     ontrait,
     ongrille,
+    oncouloir,
     oncase,
   }: Props = $props();
 
@@ -157,11 +168,29 @@
   const bordsDuTrait = $derived(trait?.bords);
   const modeDuTrait = $derived(trait?.mode);
 
-  /** Les murs à l'écran : ceux du plan, plus le trait en train de se faire. */
+  /**
+   * Le couloir en cours (mode Cases). Son chemin ne change que quand le doigt
+   * passe à un autre carreau : les cases et les murs affichés ne sont pas
+   * recalculés à chaque mouvement.
+   */
+  let couloir = $state.raw<Couloir | null>(null);
+  const cheminDuCouloir = $derived(couloir?.chemin);
+  const apercu = $derived(
+    cheminDuCouloir && cheminDuCouloir.length >= 2
+      ? appliquerLeCouloir(cases, murs, { chemin: cheminDuCouloir })
+      : null,
+  );
+
+  /** Les murs à l'écran : ceux du plan, plus le trait ou le couloir en train de se faire. */
   const affiches = $derived(
-    modeDuTrait && bordsDuTrait
-      ? appliquerLeTrait(murs, { mode: modeDuTrait, bords: [...bordsDuTrait] })
-      : murs,
+    apercu
+      ? apercu.murs
+      : modeDuTrait && bordsDuTrait
+        ? appliquerLeTrait(murs, {
+            mode: modeDuTrait,
+            bords: [...bordsDuTrait],
+          })
+        : murs,
   );
 
   /** La position du pointeur, en cases, dans les coordonnées du plan. */
@@ -208,7 +237,7 @@
    */
   function defilerAuBord(maintenant: number, avant: number) {
     image = 0;
-    if (!trait) return;
+    if (!trait && !couloir) return;
     const { left, top } = cadre.getBoundingClientRect();
     const pousse = poussee(
       { x: doigtDuTrait.x - left, y: doigtDuTrait.y - top },
@@ -228,9 +257,25 @@
         y: positionDuTrait.y + (apres.y - vue.y) / COTE_D_UNE_CASE,
       };
       vue = apres;
-      trait = grandirAvecLeTrait(prolongerLeTrait(trait, positionDuTrait));
+      avancerLeTrait(positionDuTrait);
     }
     image = requestAnimationFrame((suite) => defilerAuBord(suite, maintenant));
+  }
+
+  /** Le doigt est maintenant à `position` : le trait ou le couloir la suit, et la grille grandit. */
+  function avancerLeTrait(position: Position, capture?: PointerEvent) {
+    if (trait) {
+      trait = grandirAvecLeTrait(prolongerLeTrait(trait, position));
+    } else if (couloir) {
+      const avant = couloir;
+      const apres = prolongerLeCouloir(avant, position);
+      couloir = apres;
+      if (apres.grille !== avant.grille) ongrille?.(apres.grille);
+      // Dès que le doigt a quitté son carreau, la capture le suit hors du cadre.
+      if (capture && avant.chemin.length < 2 && apres.chemin.length >= 2) {
+        capturer(capture, capture.pointerId);
+      }
+    }
   }
 
   function surveillerLeBord() {
@@ -267,17 +312,17 @@
   function suivre(intention: Intention, evenement: PointerEvent) {
     switch (intention.quoi) {
       case "commencer le trait":
-        trait = commencerUnTrait(murs, grille, retenir(evenement));
+        if (actif) {
+          trait = commencerUnTrait(murs, grille, retenir(evenement));
+        } else {
+          couloir = commencerUnCouloir(grille, retenir(evenement));
+        }
         ancre = doigtDuTrait;
         immobileDepuis = performance.now();
         surveillerLeBord();
         break;
       case "prolonger le trait":
-        if (trait) {
-          trait = grandirAvecLeTrait(
-            prolongerLeTrait(trait, retenir(evenement)),
-          );
-        }
+        if (trait || couloir) avancerLeTrait(retenir(evenement), evenement);
         break;
       case "finir le trait":
         if (trait) {
@@ -286,10 +331,16 @@
           );
           trait = null;
           if (changement) ontrait?.(changement);
+        } else if (couloir) {
+          avancerLeTrait(position(evenement));
+          const chemin = couloir.chemin;
+          couloir = null;
+          if (chemin.length >= 2) oncouloir?.(chemin);
         }
         break;
       case "abandonner le trait":
         trait = null;
+        couloir = null;
         break;
       case "defiler":
         faireDefiler(intention.glisse);
@@ -329,7 +380,12 @@
     bind:this={plateau}
     style:transform="translate3d({x0 - vue.x}px, {y0 - vue.y}px, 0)"
   >
-    <DessinDuPlan {grille} murs={affiches} {cases} {repere} />
+    <DessinDuPlan
+      {grille}
+      murs={affiches}
+      cases={apercu?.cases ?? cases}
+      {repere}
+    />
     {#if !actif}
       <BoutonsDesCases {grille} {cases} {repere} onclic={ouvrirSiAppui} />
     {/if}

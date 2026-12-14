@@ -75,12 +75,17 @@ describe("les doigts en mode Murs", () => {
 });
 
 describe("les doigts en mode Cases", () => {
-  it("un doigt seul n'est pas capturé, pour que le click arrive au bouton touché", () => {
+  it("un doigt seul commence un trait (un couloir) sans être capturé, pour que le click arrive au bouton touché", () => {
     const doigts = doigtsSurLePlan();
     expect(doigts.poser(doigt(1, 0, 0), MODE_CASES)).toEqual({
-      intention: { quoi: "rien" },
+      intention: { quoi: "commencer le trait" },
       capturer: [],
     });
+    expect(doigts.glisser(doigt(1, 30, 0))).toEqual({
+      quoi: "prolonger le trait",
+    });
+    expect(doigts.lever(doigt(1, 30, 0))).toEqual({ quoi: "finir le trait" });
+    doigts.poser(doigt(1, 0, 0), MODE_CASES);
     expect(doigts.poser(doigt(2, 50, 0), MODE_CASES).capturer).toEqual([1, 2]);
   });
 

@@ -285,14 +285,15 @@ test("en mode Cases, un vrai appui tactile ouvre le panneau qui glisse, un gliss
   expect(height).toBe(44);
   const centre = { x: x + 22, y: y + 22 };
 
-  // Un glissé qui part de la case n'ouvre rien et ne trace rien.
+  // Un glissé qui part de la case n'ouvre rien : il trace un couloir de deux cases (leurs murs nord et sud).
   await touche("touchStart", centre.x, centre.y);
   for (let pas = 1; pas <= 6; pas++) {
     await touche("touchMove", centre.x + pas * 10, centre.y);
   }
   await touche("touchEnd", centre.x + 60, centre.y);
   await expect(page.getByRole("dialog")).toHaveCount(0);
-  await expect(page.locator('line[data-etat="mur"]')).toHaveCount(0);
+  await expect(page.getByRole("button", { name: /^Case / })).toHaveCount(2);
+  await expect(page.locator('line[data-etat="mur"]')).toHaveCount(4);
 
   // Un appui ouvre le panneau, qui glisse depuis le bas.
   await touche("touchStart", centre.x, centre.y);
@@ -591,4 +592,47 @@ test("hors d'un trait, un doigt dans la bande du bord ne fait pas défiler la vu
     touchPoints: [],
   });
   expect(await grille.boundingBox()).toEqual(avant);
+});
+
+test("en mode Cases, un vrai doigt qui glisse du sud au nord trace un couloir : cases et murs sont retrouvés après rechargement", async ({
+  page,
+}) => {
+  await page.goto("/");
+  await page.getByRole("button", { name: "Nouveau plan" }).click();
+  await page.getByLabel("Nom du plan").fill("Couloir");
+  await page.getByRole("button", { name: "Créer le plan" }).click();
+  await page.getByRole("button", { name: "Couloir" }).click();
+  await page.getByRole("radio", { name: "Cases" }).check({ force: true });
+
+  const cdp = await page.context().newCDPSession(page);
+  const touche = async (
+    type: "touchStart" | "touchMove" | "touchEnd",
+    x: number,
+    y: number,
+  ) =>
+    cdp.send("Input.dispatchTouchEvent", {
+      type,
+      touchPoints: type === "touchEnd" ? [] : [{ x, y, id: 1 }],
+    });
+  const bas = page.getByRole("button", {
+    name: "Carreau 4-6, vide",
+    exact: true,
+  });
+  const { x, y } = (await bas.boundingBox())!;
+  const colonne = x + 22;
+  await touche("touchStart", colonne, y + 22);
+  // Quatre carreaux vers le haut (cinq cases), par pas de 11 px.
+  for (let pas = 1; pas <= 16; pas++) {
+    await touche("touchMove", colonne, y + 22 - pas * 11);
+  }
+  await touche("touchEnd", colonne, y + 22 - 176);
+
+  await expect(page.getByRole("button", { name: /^Case / })).toHaveCount(5);
+  await expect(page.locator('line[data-etat="mur"]')).toHaveCount(10);
+  await expect(page.getByRole("dialog")).toHaveCount(0);
+
+  await page.reload();
+  await page.getByRole("button", { name: "Couloir" }).click();
+  await expect(page.locator('line[data-etat="mur"]')).toHaveCount(10);
+  await expect(page.locator('rect[data-etat="voile"]')).toHaveCount(5);
 });

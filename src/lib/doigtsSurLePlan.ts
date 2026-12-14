@@ -10,7 +10,8 @@
  * est abandonné sans rien changer (il n'est appliqué qu'au lever du doigt), et
  * les doigts font défiler jusqu'à ce qu'ils soient tous levés.
  *
- * En mode Cases, un appui est un doigt seul qui se pose et se lève sans avoir
+ * En mode Cases, un doigt seul commence aussi un trait (un couloir). Un appui
+ * est un doigt qui se pose et se lève sans avoir
  * bougé de plus de 10 px : le `click` du bouton touché ouvre alors la case.
  * Dès que le doigt glisse, ou qu'un second doigt se pose, `aGlisse` passe à
  * vrai et le `click` qui suit n'ouvre rien. C'est le `click`, et non la levée
@@ -39,7 +40,7 @@ export interface Pointeur {
 
 export type Intention =
   | { quoi: "rien" }
-  /** Le doigt seul se pose en mode Murs : un trait commence sous lui. */
+  /** Le doigt seul se pose : un trait (des murs, ou un couloir) commence sous lui. */
   | { quoi: "commencer le trait" }
   /** Le doigt du trait glisse. */
   | { quoi: "prolonger le trait" }
@@ -109,13 +110,15 @@ export function doigtsSurLePlan(): DoigtsSurLePlan {
           capturer,
         };
       }
-      if (actif && !defilement) {
+      if (!defilement) {
+        // En mode Cases aussi, un doigt seul peut tracer (un couloir) : le trait
+        // commence sous lui, et si le doigt ne bouge pas, le `click` ouvre la case.
+        if (!actif) {
+          departDuDoigt = { x: pointeur.clientX, y: pointeur.clientY };
+          aGlisse = false;
+        }
         doigtDuTrait = id;
         return { intention: { quoi: "commencer le trait" }, capturer };
-      }
-      if (!actif && !defilement) {
-        departDuDoigt = { x: pointeur.clientX, y: pointeur.clientY };
-        aGlisse = false;
       }
       return { intention: RIEN, capturer };
     },
