@@ -42,10 +42,15 @@ export interface Changement {
  * case, à plus de 0,35 case de chaque bord, un appui ne touche rien.
  */
 const TOLERANCE_D_UN_BORD = 0.35;
-/** Le doigt « passe » par un point de grille à moins de 0,4 case (18 px) de lui. */
-const RAYON_D_UN_POINT = 0.4;
-/** Entre deux positions du doigt, on regarde tous les 0,2 case : aucun bord sauté. */
-const PAS = 0.2;
+/**
+ * Le doigt « passe » par un point de grille à moins de 0,5 case (22 px) de lui (pile au milieu d'un bord,
+ * il n'en capte aucun),
+ * du côté extérieur du pourtour comme du côté intérieur : un doigt n'a pas
+ * besoin de viser au pixel près, et dehors il n'a rien à suivre.
+ */
+const RAYON_D_UN_POINT = 0.5;
+/** Entre deux positions du doigt, on regarde tous les 0,05 case : aucun point sauté. */
+const PAS = 0.05;
 
 interface Point {
   colonne: number;
@@ -129,16 +134,17 @@ const memePoint = (a: Point, b: Point) =>
 const touche = (bord: Bord, point: Point) =>
   extremites(bord).some((bout) => memePoint(bout, point));
 
-/** Le point de grille sous le doigt, s'il est à moins de 0,4 case. */
+/** Le point de grille sous le doigt, s'il est à moins de 0,5 case. */
 function pointCapte({ x, y }: Position, grille: Grille): Point | null {
-  const point = { colonne: Math.round(x), ligne: Math.round(y) };
+  // `+ 0` : Math.round(-0,45) donne -0, qui n'est pas égal à 0 pour `toEqual`.
+  const point = { colonne: Math.round(x) + 0, ligne: Math.round(y) + 0 };
   const dedans =
     point.colonne >= grille.colonne &&
     point.colonne <= grille.colonne + grille.colonnes &&
     point.ligne >= grille.ligne &&
     point.ligne <= grille.ligne + grille.lignes;
   const proche =
-    Math.hypot(x - point.colonne, y - point.ligne) <= RAYON_D_UN_POINT;
+    Math.hypot(x - point.colonne, y - point.ligne) < RAYON_D_UN_POINT;
   return dedans && proche ? point : null;
 }
 

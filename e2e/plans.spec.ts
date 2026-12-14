@@ -190,6 +190,70 @@ test("la grille grandit par le haut et par la gauche sans que rien ne bouge à l
   expect(await page.evaluate(() => window.scrollY)).toBe(0);
 });
 
+test("un vrai doigt décalé de 20 px de la ligne de points pose les murs, et fait grandir la grille par l'extérieur", async ({
+  page,
+}) => {
+  await page.goto("/");
+  await page.getByRole("button", { name: "Nouveau plan" }).click();
+  await page.getByLabel("Nom du plan").fill("Imprécis");
+  await page.getByRole("button", { name: "Créer le plan" }).click();
+  await page.getByRole("button", { name: "Imprécis" }).click();
+
+  const grille = page.getByRole("img", { name: /Grille du plan/ });
+  const coin = (await grille.boundingBox())!;
+  const cdp = await page.context().newCDPSession(page);
+  async function glisser(...points: [number, number][]) {
+    const [depart, ...suite] = points;
+    const toucher = (
+      type: "touchStart" | "touchMove",
+      [x, y]: [number, number],
+    ) =>
+      cdp.send("Input.dispatchTouchEvent", {
+        type,
+        touchPoints: [{ x, y, id: 1 }],
+      });
+    await toucher("touchStart", depart);
+    for (const point of suite) await toucher("touchMove", point);
+    await cdp.send("Input.dispatchTouchEvent", {
+      type: "touchEnd",
+      touchPoints: [],
+    });
+  }
+  const murs = grille.locator('line[data-etat="mur"]');
+
+  // 20 px sous la ligne de points, puis 20 px au-dessus : 2 murs chaque fois.
+  await glisser(
+    [coin.x + 2 * 44, coin.y + 3 * 44 + 20],
+    [coin.x + 3 * 44, coin.y + 3 * 44 + 20],
+    [coin.x + 4 * 44, coin.y + 3 * 44 + 20],
+  );
+  await expect(murs).toHaveCount(2);
+  await glisser(
+    [coin.x + 2 * 44, coin.y + 5 * 44 - 20],
+    [coin.x + 3 * 44, coin.y + 5 * 44 - 20],
+    [coin.x + 4 * 44, coin.y + 5 * 44 - 20],
+  );
+  await expect(murs).toHaveCount(4);
+
+  // 20 px à droite du bord de droite : le mur du bord se pose, une colonne s'ajoute.
+  await glisser(
+    [coin.x + 8 * 44 + 20, coin.y + 1 * 44],
+    [coin.x + 8 * 44 + 20, coin.y + 2 * 44],
+    [coin.x + 8 * 44 + 20, coin.y + 3 * 44],
+  );
+  await expect(grille).toHaveAccessibleName(/9 colonnes sur 8 lignes/);
+  await expect(murs).toHaveCount(6);
+
+  // 20 px au-dessus du bord du haut : une ligne s'ajoute.
+  await glisser(
+    [coin.x + 1 * 44, coin.y - 20],
+    [coin.x + 2 * 44, coin.y - 20],
+    [coin.x + 3 * 44, coin.y - 20],
+  );
+  await expect(grille).toHaveAccessibleName(/9 colonnes sur 9 lignes/);
+  await expect(murs).toHaveCount(8);
+});
+
 test("en mode Cases, un vrai appui tactile ouvre le panneau qui glisse, un glissé non ; le numéro est écrit en 13 px", async ({
   page,
 }) => {
