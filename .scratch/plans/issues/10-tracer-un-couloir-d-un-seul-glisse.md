@@ -6,7 +6,7 @@ Vocabulaire : `GLOSSARY.md` (Case, Mur, Trait du doigt). Références : `.scratc
 
 **Blocked by:** 08 (La vue suit le doigt jusqu'au bord), 09 (Poser et retirer une case d'un appui)
 
-**Status:** ready-for-agent
+**Status:** done
 
 - [ ] Un glissé du sud au nord sur cinq carreaux pose cinq cases, les murs est et ouest de chacune, et aucun mur au sud de la première ni au nord de la dernière.
 - [ ] Un virage pose le mur sur les deux côtés extérieurs du coude et laisse ouverts les côtés traversés.
