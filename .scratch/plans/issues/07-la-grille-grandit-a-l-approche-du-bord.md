@@ -6,7 +6,7 @@ Références : `.scratch/plans/spec.md` (États et ordres de grandeur) ; ticket 
 
 **Blocked by:** None (can start immediately)
 
-**Status:** ready-for-agent
+**Status:** done
 
 - [ ] Un mur posé sur le bord extérieur ou sur le bord voisin à l'intérieur ajoute une rangée ou une colonne de ce côté.
 - [ ] La grille grandit pendant le glissé : le doigt peut prolonger le mur dans la rangée qui vient d'apparaître sans se lever.
