@@ -6,7 +6,7 @@ Références : `.scratch/plans/spec.md` (États et ordres de grandeur).
 
 **Blocked by:** 10 (Tracer un couloir d'un seul glissé)
 
-**Status:** ready-for-agent
+**Status:** done
 
 - [ ] Un plan neuf s'ouvre en mode Cases.
 - [ ] Un plan existant rouvre dans le dernier mode utilisé s'il est mémorisé, sinon en mode Cases.
