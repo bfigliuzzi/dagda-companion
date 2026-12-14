@@ -236,22 +236,22 @@ test("un vrai doigt décalé de 20 px de la ligne de points pose les murs, et fa
   );
   await expect(murs).toHaveCount(4);
 
-  // 20 px à droite du bord de droite : le mur du bord se pose, une colonne s'ajoute.
+  // 20 px à droite du bord de droite : le mur du bord se pose, des colonnes s'ajoutent.
   await glisser(
     [coin.x + 8 * 44 + 20, coin.y + 1 * 44],
     [coin.x + 8 * 44 + 20, coin.y + 2 * 44],
     [coin.x + 8 * 44 + 20, coin.y + 3 * 44],
   );
-  await expect(grille).toHaveAccessibleName(/9 colonnes sur 8 lignes/);
+  await expect(grille).toHaveAccessibleName(/10 colonnes sur 8 lignes/);
   await expect(murs).toHaveCount(6);
 
-  // 20 px au-dessus du bord du haut : une ligne s'ajoute.
+  // 20 px au-dessus du bord du haut : des lignes s'ajoutent (et une colonne à gauche : le mur touche la première colonne).
   await glisser(
     [coin.x + 1 * 44, coin.y - 20],
     [coin.x + 2 * 44, coin.y - 20],
     [coin.x + 3 * 44, coin.y - 20],
   );
-  await expect(grille).toHaveAccessibleName(/9 colonnes sur 9 lignes/);
+  await expect(grille).toHaveAccessibleName(/11 colonnes sur 10 lignes/);
   await expect(murs).toHaveCount(8);
 });
 
