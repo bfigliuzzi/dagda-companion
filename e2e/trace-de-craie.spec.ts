@@ -76,6 +76,7 @@ test("un mur effacé reste en craie rouge et se fond en 1,2 s ; sans animation, 
     ],
     cases: [],
     repere: null,
+    outil: "murs",
   };
   await page.addInitScript(
     (enregistrement) => {

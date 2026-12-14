@@ -145,7 +145,7 @@ describe("l'écran d'un plan", () => {
     ).toBeInTheDocument();
   });
 
-  it("montre, pour un plan neuf, une grille de 8 × 8 cases de 44 px, un « N » au bord haut et l'indice du mur", async () => {
+  it("montre, pour un plan neuf, une grille de 8 × 8 cases de 44 px, un « N » au bord haut et l'indice du couloir", async () => {
     const lecteur = ouvrirLApp();
     await lecteur.click(section().getByRole("button", { name: "Souterrains" }));
 
@@ -157,7 +157,7 @@ describe("l'écran d'un plan", () => {
     expect(screen.getByText("N")).toBeInTheDocument();
     expect(
       screen.getByText(
-        "Glissez le doigt le long des points pour tracer un mur.",
+        "Glissez le doigt de carreau en carreau pour tracer un couloir.",
       ),
     ).toBeInTheDocument();
   });

@@ -3,8 +3,8 @@
    * Écran plein d'un plan, sur le modèle de l'écran « Combats » : le bouton
    * retour à gauche du titre ramène à la feuille, et le titre est le nom du
    * plan, que le lecteur corrige d'un appui. Dessous, la grille (GrilleDuPlan),
-   * où le lecteur trace les murs au doigt, et, tant que le plan n'a aucun mur,
-   * un indice qui dit comment en tracer un. La grille prend toute la hauteur
+   * où le lecteur trace les murs au doigt, et, tant que le plan n'a ni mur ni case,
+   * un indice qui dit, selon le mode, comment tracer un mur ou un couloir. La grille prend toute la hauteur
    * libre de l'écran ; le plan y défile à deux doigts (GrilleDuPlan). « Supprimer ce plan », sous la
    * grille, demande une confirmation avant d'effacer.
    *
@@ -50,7 +50,7 @@
     type Case,
     type Contenu,
   } from "./cases";
-  import type { Grille, Plan } from "./plans";
+  import type { Grille, OutilDuPlan, Plan } from "./plans";
   import { chapitreAbsentAAnnoncer, repereAffiche } from "./reperes";
 
   interface Props {
@@ -66,6 +66,8 @@
     chapitre: number;
     /** « Je suis ici » : le plan place le repère sur cette case. */
     onrepere: (colonne: number, ligne: number) => void;
+    /** Le lecteur a changé de mode : le plan le retient pour la prochaine ouverture. */
+    onoutil: (outil: OutilDuPlan) => void;
     onretour: () => void;
     /** Le lecteur a confirmé : le plan est effacé. */
     onsupprimer: () => void;
@@ -79,6 +81,7 @@
     oncases,
     chapitre,
     onrepere,
+    onoutil,
     onretour,
     onsupprimer,
   }: Props = $props();
@@ -87,7 +90,12 @@
   let confirmation = $state(false);
   /** La case dont le panneau est ouvert, en coordonnées du plan. */
   let selection = $state<{ colonne: number; ligne: number } | null>(null);
-  let outil = $state<"murs" | "cases">("murs");
+  // Le mode de départ : celui que le plan a retenu, sinon Cases.
+  // svelte-ignore state_referenced_locally
+  let outil = $state<OutilDuPlan>(plan.outil ?? "cases");
+  $effect(() => {
+    if (outil !== (plan.outil ?? "cases")) onoutil(outil);
+  });
   /**
    * Les traits de cet écran, du plus ancien au dernier : un trait de murs, ou
    * un couloir (cases et murs), appui sur un carreau vide compris.
@@ -198,9 +206,13 @@
     oncase={toucherLaCase}
   />
   <div class="bas">
-    {#if plan.murs.length === 0}
+    {#if plan.murs.length === 0 && plan.cases.length === 0}
       <Indice icone="info" role="note" marge="0">
-        Glissez le doigt le long des points pour tracer un mur.
+        {#if outil === "murs"}
+          Glissez le doigt le long des points pour tracer un mur.
+        {:else}
+          Glissez le doigt de carreau en carreau pour tracer un couloir.
+        {/if}
       </Indice>
     {/if}
     {#if annoncerLeChapitreAbsent}

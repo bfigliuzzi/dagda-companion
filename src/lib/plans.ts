@@ -46,7 +46,11 @@ export interface Plan {
   cases: Case[];
   /** Le repère « vous êtes ici », `null` tant qu'il n'a jamais été placé (voir reperes.ts). */
   repere: Repere | null;
+  /** Le dernier mode utilisé sur ce plan ; absent, le plan s'ouvre en mode Cases. */
+  outil?: OutilDuPlan;
 }
+
+export type OutilDuPlan = "murs" | "cases";
 
 /** Un plan neuf : 8 × 8 cases, encore vide, avec le numéro qui suit les autres. */
 export function unNouveauPlan(nom: string, existants: readonly Plan[]): Plan {
@@ -68,7 +72,7 @@ export function unNouveauPlan(nom: string, existants: readonly Plan[]): Plan {
 /** Vérifie un plan relu depuis l'appareil, dont on ne sait rien. */
 export function estUnPlan(valeur: unknown): valeur is Plan {
   if (typeof valeur !== "object" || valeur === null) return false;
-  const { id, nom, grille, murs, cases, repere } = valeur as Plan;
+  const { id, nom, grille, murs, cases, repere, outil } = valeur as Plan;
   return (
     Number.isInteger(id) &&
     typeof nom === "string" &&
@@ -77,7 +81,8 @@ export function estUnPlan(valeur: unknown): valeur is Plan {
     murs.every(estUnBord) &&
     Array.isArray(cases) &&
     cases.every(estUneCase) &&
-    estUnRepere(repere)
+    estUnRepere(repere) &&
+    (outil === undefined || outil === "murs" || outil === "cases")
   );
 }
 

@@ -46,6 +46,7 @@ test("un doigt qui glisse sur la grille trace des murs de craie, sans faire déf
   await page.getByLabel("Nom du plan").fill("Tour");
   await page.getByRole("button", { name: "Créer le plan" }).click();
   await page.getByRole("button", { name: "Tour" }).click();
+  await page.getByRole("radio", { name: "Murs" }).check({ force: true });
 
   const grille = page.getByRole("img", { name: /Grille du plan/ });
   const { x, y } = (await grille.boundingBox())!;
@@ -114,6 +115,7 @@ test("la grille grandit par le haut et par la gauche sans que rien ne bouge à l
   await page.getByLabel("Nom du plan").fill("Labyrinthe");
   await page.getByRole("button", { name: "Créer le plan" }).click();
   await page.getByRole("button", { name: "Labyrinthe" }).click();
+  await page.getByRole("radio", { name: "Murs" }).check({ force: true });
 
   const grille = page.getByRole("img", { name: /Grille du plan/ });
   const coin = (await grille.boundingBox())!;
@@ -199,6 +201,7 @@ test("un vrai doigt décalé de 20 px de la ligne de points pose les murs, et fa
   await page.getByLabel("Nom du plan").fill("Imprécis");
   await page.getByRole("button", { name: "Créer le plan" }).click();
   await page.getByRole("button", { name: "Imprécis" }).click();
+  await page.getByRole("radio", { name: "Murs" }).check({ force: true });
 
   const grille = page.getByRole("img", { name: /Grille du plan/ });
   const coin = (await grille.boundingBox())!;
@@ -428,6 +431,7 @@ test("la grille grandit sous le doigt qui trace, avant qu'il se lève, et le mur
   await page.getByLabel("Nom du plan").fill("Labyrinthe");
   await page.getByRole("button", { name: "Créer le plan" }).click();
   await page.getByRole("button", { name: "Labyrinthe" }).click();
+  await page.getByRole("radio", { name: "Murs" }).check({ force: true });
 
   const grille = page.getByRole("img", { name: /Grille du plan/ });
   const coin = (await grille.boundingBox())!;
@@ -467,6 +471,7 @@ test("un plan de 45 × 45 reste fluide : un long glissé tactile suit le doigt",
     murs: [],
     cases: [],
     repere: null,
+    outil: "murs" as const,
   };
   await page.addInitScript(
     (enregistrement) =>

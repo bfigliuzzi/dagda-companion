@@ -31,7 +31,7 @@ const horizontal = (colonne: number, ligne: number): Bord => ({
 });
 
 function unPlan(murs: Bord[] = []): Plan {
-  return { ...unNouveauPlan("Souterrains", []), murs };
+  return { ...unNouveauPlan("Souterrains", []), murs, outil: "murs" };
 }
 
 async function ouvrirLePlan() {
@@ -201,7 +201,7 @@ describe("annuler", () => {
 });
 
 describe("la barre du bas", () => {
-  it("porte le contrôle « Murs / Cases », sur Murs à l'ouverture, et « Annuler »", async () => {
+  it("porte le contrôle « Murs / Cases », sur Murs quand le plan a été laissé en mode Murs, et « Annuler »", async () => {
     enregistrerAventure({ plans: [unPlan()] });
     await ouvrirLePlan();
     const barre = within(screen.getByTestId("dock"));
@@ -1009,5 +1009,68 @@ describe("tracer un couloir d'un seul glissé", () => {
     for (const p of suite) await fireEvent.pointerMove(grille(), doigt(...p));
     expect(nom()).toMatch(/8 colonnes sur 9 lignes/);
     await fireEvent.pointerUp(grille(), doigt(4.5, 6.5));
+  });
+});
+
+const INDICE_MURS = "Glissez le doigt le long des points pour tracer un mur.";
+const INDICE_COULOIR =
+  "Glissez le doigt de carreau en carreau pour tracer un couloir.";
+
+describe("découvrir le nouveau geste", () => {
+  it("un plan neuf s'ouvre en mode Cases, avec l'indice du couloir", async () => {
+    enregistrerAventure({ plans: [unNouveauPlan("Souterrains", [])] });
+    await ouvrirLePlan();
+    expect(screen.getByRole("radio", { name: "Cases" })).toBeChecked();
+    expect(screen.getByText(INDICE_COULOIR)).toBeInTheDocument();
+    expect(screen.queryByText(INDICE_MURS)).not.toBeInTheDocument();
+  });
+
+  it("l'indice change quand on passe de Cases à Murs, et revient", async () => {
+    enregistrerAventure({ plans: [unNouveauPlan("Souterrains", [])] });
+    const lecteur = await ouvrirLePlan();
+    await lecteur.click(screen.getByRole("radio", { name: "Murs" }));
+    expect(screen.getByText(INDICE_MURS)).toBeInTheDocument();
+    expect(screen.queryByText(INDICE_COULOIR)).not.toBeInTheDocument();
+    await lecteur.click(screen.getByRole("radio", { name: "Cases" }));
+    expect(screen.getByText(INDICE_COULOIR)).toBeInTheDocument();
+  });
+
+  it("l'indice disparaît dès le premier couloir", async () => {
+    enregistrerAventure({ plans: [unNouveauPlan("Souterrains", [])] });
+    await ouvrirLePlan();
+    await glisser([4.5, 4.5], [5.5, 4.5]);
+    expect(screen.queryByText(INDICE_COULOIR)).not.toBeInTheDocument();
+  });
+
+  it("l'indice disparaît dès la première case posée d'un appui", async () => {
+    enregistrerAventure({ plans: [unNouveauPlan("Souterrains", [])] });
+    await ouvrirLePlan();
+    await fireEvent.click(
+      screen.getAllByRole("button", { name: /^Carreau / })[0],
+      {
+        detail: 0,
+      },
+    );
+    expect(screen.queryByText(INDICE_COULOIR)).not.toBeInTheDocument();
+  });
+
+  it("l'indice disparaît dès le premier mur, dans l'un ou l'autre mode", async () => {
+    enregistrerAventure({ plans: [unNouveauPlan("Souterrains", [])] });
+    const lecteur = await ouvrirLePlan();
+    await lecteur.click(screen.getByRole("radio", { name: "Murs" }));
+    await glisser([2, 2], [4, 2]);
+    expect(screen.queryByText(INDICE_MURS)).not.toBeInTheDocument();
+    await lecteur.click(screen.getByRole("radio", { name: "Cases" }));
+    expect(screen.queryByText(INDICE_COULOIR)).not.toBeInTheDocument();
+  });
+
+  it("un plan rouvre dans le dernier mode utilisé, même après avoir fermé l'app", async () => {
+    enregistrerAventure({ plans: [unNouveauPlan("Souterrains", [])] });
+    const lecteur = await ouvrirLePlan();
+    await lecteur.click(screen.getByRole("radio", { name: "Murs" }));
+    cleanup();
+    await ouvrirLePlan();
+    expect(screen.getByRole("radio", { name: "Murs" })).toBeChecked();
+    expect(screen.getByText(INDICE_MURS)).toBeInTheDocument();
   });
 });

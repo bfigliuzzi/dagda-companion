@@ -268,6 +268,7 @@
     chapitre={aventure.chapitre}
     onrepere={(colonne, ligne) =>
       (plan.repere = poserLeRepere(colonne, ligne, aventure!.chapitre))}
+    onoutil={(outil) => (plan.outil = outil)}
     onretour={() => aller(laFeuille())}
     onsupprimer={() => {
       aventure!.plans = aventure!.plans.filter((p) => p.id !== plan.id);
