@@ -6,7 +6,7 @@ Vocabulaire : `GLOSSARY.md` (Carreau, Case). Références : `.scratch/plans/spec
 
 **Blocked by:** 07 (La grille grandit à l'approche du bord, pendant le trait)
 
-**Status:** ready-for-agent
+**Status:** done
 
 - [ ] En mode Cases, un appui sur un carreau vide pose une case sans mur et ouvre son panneau.
 - [ ] Une case se voit par un voile de craie très pâle, même sans numéro, sans note et sans mur ; le voile est décrit dans `DESIGN.md` et ajouté à la maquette.
