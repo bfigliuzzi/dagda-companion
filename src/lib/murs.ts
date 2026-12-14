@@ -277,59 +277,84 @@ const retirer = (murs: readonly Bord[], bords: readonly Bord[]) =>
   murs.filter((mur) => !contient(bords, mur));
 
 /**
- * Au-delà de 30 colonnes ou de 30 lignes, la grille ne grandit plus de ce
- * côté-là : le mur tracé sur le bord se pose quand même. 30 × 30 cases, c'est
- * déjà 1 320 px de côté, trois écrans de téléphone dans chaque sens.
+ * Au-delà de 45 colonnes ou de 45 lignes, la grille ne grandit plus de ce
+ * côté-là : le mur tracé près du bord se pose quand même. 45 × 45 cases, c'est
+ * 1 980 px de côté, quatre à cinq écrans de téléphone dans chaque sens.
  */
-export const TAILLE_MAXIMALE = 30;
+export const TAILLE_MAXIMALE = 45;
 
 /**
- * La grille après un trait. Un mur posé sur le bord extérieur de la grille
- * ajoute une rangée ou une colonne de ce côté : en haut, la grille commence
- * une ligne plus haut (`ligne` − 1) ; à gauche, une colonne plus à gauche.
- * Les coordonnées des murs ne changent pas.
+ * Un mur à un carreau du bord de la grille, ou moins, la fait grandir de ce
+ * côté. La grille garde ainsi une rangée libre au-delà de ce qui est dessiné.
+ */
+const MARGE_AVANT_LE_BORD = 1;
+
+/**
+ * La grille d'un trait qui pose des murs : elle grandit tant qu'un mur est à
+ * un carreau d'un bord ou moins (`MARGE_AVANT_LE_BORD`). En haut, la grille
+ * commence plus haut (`ligne` − 1) ; à gauche, plus à gauche. Les coordonnées
+ * des murs ne changent pas. Un mur vertical occupe la rangée qu'il longe :
+ * dans la rangée du haut, il fait grandir le haut. Un trait qui efface ne fait
+ * jamais grandir la grille, et la grille ne rétrécit jamais (« Annuler » remet
+ * les murs, pas la taille). À 45, elle ne grandit plus de ce côté ; s'il ne
+ * reste qu'une rangée de place et que le trait touche le haut et le bas, elle
+ * va en haut (de même, à gauche).
  *
- * « Sur le bord extérieur » : le bord est sur le pourtour et dans son sens,
- * un bord horizontal sur la ligne de points du haut ou du bas, un bord
- * vertical sur la colonne de points de gauche ou de droite. Un bord qui ne
- * fait que toucher le pourtour par un bout ne compte pas. Un trait ajoute au
- * plus une rangée ou une colonne par côté, même s'il longe tout le bord ; un
- * trait qui tourne au coin en ajoute une de chaque côté touché. Un trait qui
- * efface ne fait jamais grandir la grille, et la grille ne rétrécit jamais
- * (« Annuler » remet les murs, pas la taille).
- *
- * Renvoie la même grille si rien ne change.
+ * Sans effet de bord et stable : la même grille revient si on l'appelle de
+ * nouveau avec les mêmes bords, ce qui permet de l'appeler à chaque
+ * mouvement du doigt, puis une dernière fois au lever.
  */
 export function agrandirLaGrille(
   grille: Grille,
   { mode, bords }: Changement,
 ): Grille {
-  if (mode !== "pose") return grille;
-  const finColonne = grille.colonne + grille.colonnes;
-  const finLigne = grille.ligne + grille.lignes;
-  const sur = (sens: Sens, test: (bord: Bord) => boolean) =>
-    bords.some((bord) => bord.sens === sens && test(bord));
-  const haut = sur("horizontal", (bord) => bord.ligne === grille.ligne);
-  const bas = sur("horizontal", (bord) => bord.ligne === finLigne);
-  const gauche = sur("vertical", (bord) => bord.colonne === grille.colonne);
-  const droite = sur("vertical", (bord) => bord.colonne === finColonne);
+  if (mode !== "pose" || bords.length === 0) return grille;
+  const lignes0 = bords.map((bord) => bord.ligne);
+  const colonnes0 = bords.map((bord) => bord.colonne);
+  const haut = Math.min(...lignes0);
+  const gauche = Math.min(...colonnes0);
+  const bas = Math.max(
+    ...bords.map((b) => b.ligne + (b.sens === "vertical" ? 1 : 0)),
+  );
+  const droite = Math.max(
+    ...bords.map((b) => b.colonne + (b.sens === "horizontal" ? 1 : 0)),
+  );
 
-  const enHauteur = Number(haut) + Number(bas);
-  const enLargeur = Number(gauche) + Number(droite);
-  // À 30, on ne grandit plus. S'il ne reste qu'une rangée de place et que le
-  // trait touche le haut et le bas, elle va en haut (de même, à gauche).
-  const lignes = Math.min(TAILLE_MAXIMALE, grille.lignes + enHauteur);
-  const colonnes = Math.min(TAILLE_MAXIMALE, grille.colonnes + enLargeur);
+  let { colonne, ligne, colonnes, lignes } = grille;
+  while (haut <= ligne + MARGE_AVANT_LE_BORD && lignes < TAILLE_MAXIMALE) {
+    ligne -= 1;
+    lignes += 1;
+  }
+  while (
+    bas >= ligne + lignes - MARGE_AVANT_LE_BORD &&
+    lignes < TAILLE_MAXIMALE
+  ) {
+    lignes += 1;
+  }
+  while (
+    gauche <= colonne + MARGE_AVANT_LE_BORD &&
+    colonnes < TAILLE_MAXIMALE
+  ) {
+    colonne -= 1;
+    colonnes += 1;
+  }
+  while (
+    droite >= colonne + colonnes - MARGE_AVANT_LE_BORD &&
+    colonnes < TAILLE_MAXIMALE
+  ) {
+    colonnes += 1;
+  }
   if (lignes === grille.lignes && colonnes === grille.colonnes) return grille;
-  return {
-    colonne:
-      gauche && colonnes > grille.colonnes
-        ? grille.colonne - 1
-        : grille.colonne,
-    ligne: haut && lignes > grille.lignes ? grille.ligne - 1 : grille.ligne,
-    colonnes,
-    lignes,
-  };
+  return { colonne, ligne, colonnes, lignes };
+}
+
+/**
+ * Le trait en cours continue sur une grille qui a grandi (voir
+ * `agrandirLaGrille`) : ses bords et sa position ne changent pas, seule la
+ * zone où le doigt « passe » s'élargit.
+ */
+export function avecLaGrille(trait: Trait, grille: Grille): Trait {
+  return { ...trait, grille };
 }
 
 /** Vérifie un bord relu depuis l'appareil. */

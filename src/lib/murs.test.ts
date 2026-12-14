@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   agrandirLaGrille,
+  avecLaGrille,
   appliquerLeTrait,
   bordLePlusProche,
   commencerUnTrait,
@@ -174,62 +175,66 @@ describe("appliquer et défaire un trait", () => {
   });
 });
 
-describe("la grille grandit sous un mur tracé sur son bord extérieur", () => {
+describe("la grille grandit à l'approche de son bord", () => {
   const pose = (...bords: Bord[]) => ({ mode: "pose" as const, bords });
 
-  it("un mur sur le bord du haut ajoute une rangée en haut : la ligne de départ passe à -1", () => {
+  it("un mur sur le bord du haut ajoute rangées en haut jusqu'à en garder une libre au-delà du mur voisin", () => {
+    // Mur sur la ligne 0 : la grille remonte jusqu'à la ligne -2.
     expect(agrandirLaGrille(grille, pose(horizontal(3, 0)))).toEqual({
+      colonne: 0,
+      ligne: -2,
+      colonnes: 8,
+      lignes: 10,
+    });
+  });
+
+  it("un mur sur le bord voisin à l'intérieur ajoute une rangée de ce côté", () => {
+    expect(agrandirLaGrille(grille, pose(horizontal(3, 1)))).toEqual({
       colonne: 0,
       ligne: -1,
       colonnes: 8,
       lignes: 9,
     });
-  });
-
-  it("un mur sur le bord de gauche ajoute une colonne à gauche", () => {
-    expect(agrandirLaGrille(grille, pose(vertical(0, 5)))).toEqual({
+    expect(agrandirLaGrille(grille, pose(horizontal(3, 7)))).toEqual({
+      ...grille,
+      lignes: 9,
+    });
+    expect(agrandirLaGrille(grille, pose(vertical(1, 4)))).toEqual({
       colonne: -1,
       ligne: 0,
       colonnes: 9,
       lignes: 8,
     });
-  });
-
-  it("un mur sur le bord du bas ou de droite ajoute une rangée ou une colonne de ce côté", () => {
-    expect(agrandirLaGrille(grille, pose(horizontal(2, 8)))).toEqual({
-      ...grille,
-      lignes: 9,
-    });
-    expect(agrandirLaGrille(grille, pose(vertical(8, 2)))).toEqual({
+    expect(agrandirLaGrille(grille, pose(vertical(7, 4)))).toEqual({
       ...grille,
       colonnes: 9,
     });
   });
 
-  it("un trait le long du bord du haut n'ajoute qu'une rangée, quel que soit le nombre de murs", () => {
-    expect(
-      agrandirLaGrille(
-        grille,
-        pose(horizontal(0, 0), horizontal(1, 0), horizontal(2, 0)),
-      ),
-    ).toEqual({ colonne: 0, ligne: -1, colonnes: 8, lignes: 9 });
+  it("un mur à deux carreaux du bord ou plus ne change rien", () => {
+    expect(agrandirLaGrille(grille, pose(horizontal(3, 2)))).toBe(grille);
+    expect(agrandirLaGrille(grille, pose(horizontal(3, 6)))).toBe(grille);
+    expect(agrandirLaGrille(grille, pose(vertical(2, 3)))).toBe(grille);
+    expect(agrandirLaGrille(grille, pose(vertical(6, 3)))).toBe(grille);
   });
 
-  it("un trait qui tourne au coin haut-gauche ajoute une rangée en haut et une colonne à gauche", () => {
-    expect(
-      agrandirLaGrille(
-        grille,
-        pose(horizontal(1, 0), horizontal(0, 0), vertical(0, 0)),
-      ),
-    ).toEqual({ colonne: -1, ligne: -1, colonnes: 9, lignes: 9 });
+  it("un mur vertical dans la rangée du haut fait aussi grandir le haut : il occupe cette rangée", () => {
+    expect(agrandirLaGrille(grille, pose(vertical(4, 0)))).toEqual({
+      colonne: 0,
+      ligne: -2,
+      colonnes: 8,
+      lignes: 10,
+    });
   });
 
-  it("un mur à l'intérieur, ou un mur horizontal qui touche le bord de gauche par un bout, ne change rien", () => {
-    expect(agrandirLaGrille(grille, pose(horizontal(0, 3)))).toBe(grille);
-    expect(agrandirLaGrille(grille, pose(vertical(4, 0)))).toBe(grille);
+  it("est stable : la grille déjà agrandie ne grandit plus pour les mêmes murs", () => {
+    const bords = pose(horizontal(1, 0), horizontal(0, 0), vertical(0, 0));
+    const une = agrandirLaGrille(grille, bords);
+    expect(une).toEqual({ colonne: -2, ligne: -2, colonnes: 10, lignes: 10 });
+    expect(agrandirLaGrille(une, bords)).toBe(une);
   });
 
-  it("un trait qui efface sur le bord ne fait pas grandir la grille", () => {
+  it("un trait qui efface ne fait pas grandir la grille", () => {
     expect(
       agrandirLaGrille(grille, { mode: "efface", bords: [horizontal(3, 0)] }),
     ).toBe(grille);
@@ -242,26 +247,50 @@ describe("la grille grandit sous un mur tracé sur son bord extérieur", () => {
       colonnes: 10,
       lignes: 9,
     };
-    expect(agrandirLaGrille(agrandie, pose(vertical(-2, 0)))).toEqual({
+    expect(agrandirLaGrille(agrandie, pose(vertical(-1, 3)))).toEqual({
       colonne: -3,
       ligne: -1,
       colonnes: 11,
       lignes: 9,
     });
-    expect(agrandirLaGrille(agrandie, pose(horizontal(0, 8)))).toEqual({
+    expect(agrandirLaGrille(agrandie, pose(horizontal(0, 7)))).toEqual({
       ...agrandie,
       lignes: 10,
     });
   });
 
-  it("s'arrête à 30 colonnes et 30 lignes : le mur se pose, la grille ne grandit plus de ce côté", () => {
-    const pleine: Grille = { colonne: -11, ligne: 0, colonnes: 30, lignes: 29 };
+  it("s'arrête à 45 colonnes et 45 lignes : le mur se pose, la grille ne grandit plus de ce côté", () => {
+    const presquePleine: Grille = {
+      colonne: -11,
+      ligne: 0,
+      colonnes: 45,
+      lignes: 44,
+    };
     expect(
-      agrandirLaGrille(pleine, pose(vertical(-11, 2), horizontal(-11, 0))),
-    ).toEqual({ colonne: -11, ligne: -1, colonnes: 30, lignes: 30 });
-    const auMaximum: Grille = { ...pleine, lignes: 30 };
-    expect(agrandirLaGrille(auMaximum, pose(horizontal(0, 30)))).toBe(
+      agrandirLaGrille(
+        presquePleine,
+        pose(vertical(-11, 2), horizontal(-11, 0)),
+      ),
+    ).toEqual({ colonne: -11, ligne: -1, colonnes: 45, lignes: 45 });
+    const auMaximum: Grille = { ...presquePleine, lignes: 45 };
+    expect(agrandirLaGrille(auMaximum, pose(horizontal(0, 45)))).toBe(
       auMaximum,
     );
+  });
+});
+
+describe("la grille d'un trait suit celle du plan", () => {
+  it("un trait qui a grandi par le haut garde ses bords et trouve la nouvelle rangée", () => {
+    const agrandie: Grille = { colonne: 0, ligne: -1, colonnes: 8, lignes: 9 };
+    let trait = commencerUnTrait([], grille, { x: 0, y: 1 });
+    trait = prolongerLeTrait(trait, { x: 1, y: 1 });
+    trait = avecLaGrille(trait, agrandie);
+    trait = prolongerLeTrait(trait, { x: 1, y: 0 });
+    trait = prolongerLeTrait(trait, { x: 1, y: -1 });
+    expect(finirLeTrait(trait)?.bords).toEqual([
+      horizontal(0, 1),
+      vertical(1, 0),
+      vertical(1, -1),
+    ]);
   });
 });

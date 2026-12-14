@@ -148,18 +148,19 @@ test("la grille grandit par le haut et par la gauche sans que rien ne bouge à l
   const murs = grille.locator('line[data-etat="mur"]');
   const premierMur = async () => (await murs.first().boundingBox())!;
 
-  await glisser(point(1, 2), point(2, 2), point(3, 2));
+  await glisser(point(3, 3), point(4, 3), point(5, 3));
   await expect(murs).toHaveCount(2);
+  await expect(grille).toHaveAccessibleName(/8 colonnes sur 8 lignes/);
   const avant = await premierMur();
 
-  // Le long du bord du haut : une rangée s'ajoute en haut, rien ne bouge.
-  await glisser(point(0, 0), point(1, 0), point(2, 0));
-  await expect(grille).toHaveAccessibleName(/8 colonnes sur 9 lignes/);
+  // Le long du bord du haut : deux rangées s'ajoutent en haut, rien ne bouge.
+  await glisser(point(2, 0), point(3, 0), point(4, 0));
+  await expect(grille).toHaveAccessibleName(/8 colonnes sur 10 lignes/);
   expect(await premierMur()).toEqual(avant);
 
-  // Le long du bord de gauche : une colonne s'ajoute à gauche, rien ne bouge.
+  // Le long du bord de gauche : deux colonnes s'ajoutent à gauche, rien ne bouge.
   await glisser(point(0, 1), point(0, 2), point(0, 3));
-  await expect(grille).toHaveAccessibleName(/9 colonnes sur 9 lignes/);
+  await expect(grille).toHaveAccessibleName(/10 colonnes sur 10 lignes/);
   expect(await premierMur()).toEqual(avant);
   await expect(murs).toHaveCount(6);
 
@@ -344,4 +345,89 @@ test("à l'ouverture, la vue montre le repère, au milieu du cadre sur un grand 
       .evaluate((e) => getComputedStyle(e).fill),
   ).toBe("rgb(133, 131, 122)");
   await expect(page.getByText("n'est pas sur ce plan")).toBeVisible();
+});
+
+test("la grille grandit sous le doigt qui trace, avant qu'il se lève, et le mur continue dans la rangée apparue", async ({
+  page,
+}) => {
+  await page.goto("/");
+  await page.getByRole("button", { name: "Nouveau plan" }).click();
+  await page.getByLabel("Nom du plan").fill("Labyrinthe");
+  await page.getByRole("button", { name: "Créer le plan" }).click();
+  await page.getByRole("button", { name: "Labyrinthe" }).click();
+
+  const grille = page.getByRole("img", { name: /Grille du plan/ });
+  const coin = (await grille.boundingBox())!;
+  const murs = grille.locator('line[data-etat="mur"]');
+  const cdp = await page.context().newCDPSession(page);
+  const toucher = (
+    type: "touchStart" | "touchMove" | "touchEnd",
+    c: number,
+    l: number,
+  ) =>
+    cdp.send("Input.dispatchTouchEvent", {
+      type,
+      touchPoints:
+        type === "touchEnd"
+          ? []
+          : [{ x: coin.x + c * 44, y: coin.y + l * 44, id: 1 }],
+    });
+
+  await toucher("touchStart", 3, 0);
+  await toucher("touchMove", 4, 0);
+  // Le doigt est encore posé : la grille a déjà grandi en haut.
+  await expect(grille).toHaveAccessibleName(/8 colonnes sur 10 lignes/);
+  // Le mur continue vers le haut, dans la place qui vient d'apparaître.
+  await toucher("touchMove", 4, -1);
+  await toucher("touchMove", 4, -2);
+  await expect(murs).toHaveCount(3);
+  await toucher("touchEnd", 0, 0);
+});
+
+test("un plan de 45 × 45 reste fluide : un long glissé tactile suit le doigt", async ({
+  page,
+}) => {
+  const plan = {
+    id: 1,
+    nom: "Géant",
+    grille: { colonne: 0, ligne: 0, colonnes: 45, lignes: 45 },
+    murs: [],
+    cases: [],
+    repere: null,
+  };
+  await page.addInitScript(
+    (enregistrement) =>
+      localStorage.setItem("dagda-compagnon", JSON.stringify(enregistrement)),
+    enregistrementDeTest({ plans: [plan] }),
+  );
+  await page.goto("/");
+  await page.getByRole("button", { name: /^Géant/ }).click();
+  const grille = page.getByRole("img", { name: /Grille du plan/ });
+  await expect(grille).toHaveAccessibleName(/45 colonnes sur 45 lignes/);
+
+  const cdp = await page.context().newCDPSession(page);
+  // Un point de grille bien à l'écran, quelle que soit la vue d'ouverture.
+  const boite = (await grille.boundingBox())!;
+  const y = boite.y + Math.ceil((300 - boite.y) / 44) * 44;
+  const x0 = boite.x + Math.ceil((100 - boite.x) / 44) * 44;
+  const debut = Date.now();
+  await cdp.send("Input.dispatchTouchEvent", {
+    type: "touchStart",
+    touchPoints: [{ x: x0, y, id: 1 }],
+  });
+  for (let pas = 1; pas <= 6; pas++) {
+    // Un bord (44 px) par saut de 11 px : 4 mouvements par carreau.
+    for (let m = 1; m <= 4; m++) {
+      await cdp.send("Input.dispatchTouchEvent", {
+        type: "touchMove",
+        touchPoints: [{ x: x0 + (pas - 1) * 44 + m * 11, y, id: 1 }],
+      });
+    }
+  }
+  await cdp.send("Input.dispatchTouchEvent", {
+    type: "touchEnd",
+    touchPoints: [],
+  });
+  await expect(grille.locator('line[data-etat="mur"]')).toHaveCount(6);
+  expect(Date.now() - debut).toBeLessThan(3000);
 });

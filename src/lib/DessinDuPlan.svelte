@@ -7,7 +7,7 @@
    * La grille n'a pas de lignes : de petits points couleur `trait` aux
    * croisements, comme un papier pointé, sur des cases de 44 px. Une grille de
    * 8 × 8 cases a 9 × 9 points. Ils sont peints par un motif SVG (`pattern`) et
-   * non un par un : une grille de 30 × 30 cases n'a qu'un rectangle à dessiner.
+   * non un par un : une grille de 45 × 45 cases n'a qu'un rectangle à dessiner.
    * Un « N » discret au bord haut rappelle que le nord est toujours en haut.
    *
    * Les murs sont des traits de craie de 3 px à bouts arrondis, sur les bords
@@ -64,8 +64,8 @@
 
   $effect(() => {
     const courants = murs;
-    // Par clé, en un passage : un plan de 30 × 30 peut compter près de
-    // 2 000 murs, les comparer deux à deux gèlerait le trait.
+    // Par clé, en un passage : un plan de 45 × 45 peut compter près de
+    // 4 000 murs, les comparer deux à deux gèlerait le trait.
     const presents = new Set(courants.map(cle));
     const partis = precedents.filter((mur) => !presents.has(cle(mur)));
     precedents = courants;

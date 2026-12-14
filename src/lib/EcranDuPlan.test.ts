@@ -16,10 +16,11 @@ import { enregistrerAventure } from "./test/uneAventure";
 
 /**
  * Le lecteur trace au doigt sur la grille. Dans jsdom, la grille est collée en
- * haut à gauche de l'écran (0, 0) : le point (c, l) de la grille est à
- * c × 44 px, l × 44 px, en comptant depuis son coin en haut à gauche. Les
- * positions des tests sont en cases. Les murs, eux, sont dessinés dans les
- * coordonnées du plan, qui ne changent pas quand la grille grandit.
+ * haut à gauche de l'écran (0, 0). Les positions des tests sont en cases, dans
+ * les coordonnées du plan, comme les murs : elles ne changent pas quand la
+ * grille grandit. `glisser` les convertit en pixels d'écran avec le coin
+ * actuel de la grille (le `viewBox` du dessin), car un vrai doigt, lui, ne
+ * bouge pas quand la grille grandit sous lui.
  */
 const COTE = 44;
 
@@ -49,19 +50,24 @@ const grille = () => screen.getByRole("img", { name: /Grille du plan/ });
 /** Un trait du doigt passant par chaque position, en cases. */
 async function glisser(...positions: [number, number][]) {
   const [depart, ...suite] = positions;
-  const doigt = (x: number, y: number) => ({
-    pointerId: 1,
-    pointerType: "touch",
-    isPrimary: true,
-    clientX: x * COTE,
-    clientY: y * COTE,
-  });
   await fireEvent.pointerDown(grille(), doigt(...depart));
   for (const position of suite) {
     await fireEvent.pointerMove(grille(), doigt(...position));
   }
   const fin = suite.at(-1) ?? depart;
   await fireEvent.pointerUp(grille(), doigt(...fin));
+}
+
+/** Un doigt à une position du plan, en cases, sur l'écran tel qu'il est maintenant. */
+function doigt(x: number, y: number) {
+  const [x0, y0] = grille().getAttribute("viewBox")!.split(" ").map(Number);
+  return {
+    pointerId: 1,
+    pointerType: "touch",
+    isPrimary: true,
+    clientX: x * COTE - x0,
+    clientY: y * COTE - y0,
+  };
 }
 
 /** Les murs dessinés, en px : « x1,y1 x2,y2 ». */
@@ -241,52 +247,114 @@ const nomDeLaGrille = () => grille().getAttribute("aria-label");
 const grilleEnregistree = () => lireAventure(localStorage)!.plans[0].grille;
 
 describe("la grille grandit", () => {
-  it("un mur tracé sur le bord du haut ajoute une rangée en haut ; les murs gardent leur place dans le plan", async () => {
+  it("un mur tracé sur le bord du haut ajoute des rangées en haut ; les murs gardent leur place dans le plan", async () => {
     enregistrerAventure({ plans: [unPlan([horizontal(2, 3)])] });
     await ouvrirLePlan();
 
-    await glisser([0, 0], [3, 0]);
+    await glisser([3, 0], [5, 0]);
 
-    expect(nomDeLaGrille()).toMatch(/8 colonnes sur 9 lignes/);
+    expect(nomDeLaGrille()).toMatch(/8 colonnes sur 10 lignes/);
     expect(grilleEnregistree()).toEqual({
       colonne: 0,
-      ligne: -1,
+      ligne: -2,
       colonnes: 8,
-      lignes: 9,
+      lignes: 10,
     });
     expect(mursDessines()).toEqual([
       "88,132 132,132",
-      "0,0 44,0",
-      "44,0 88,0",
-      "88,0 132,0",
+      "132,0 176,0",
+      "176,0 220,0",
     ]);
-
-    // La nouvelle rangée se trace : son bord du haut est le nouveau bord extérieur.
-    await glisser([0, 0], [0, 1]);
-    expect(nomDeLaGrille()).toMatch(/9 colonnes sur 9 lignes/);
-    expect(mursEnregistres()).toContainEqual({
-      sens: "vertical",
-      colonne: 0,
-      ligne: -1,
-    });
   });
 
-  it("un mur tracé à l'intérieur ne change pas la taille", async () => {
+  it("un mur sur le bord voisin à l'intérieur ajoute déjà une rangée", async () => {
     enregistrerAventure({ plans: [unPlan()] });
     await ouvrirLePlan();
-    await glisser([1, 1], [3, 1]);
+    await glisser([3, 1], [5, 1]);
+    expect(nomDeLaGrille()).toMatch(/8 colonnes sur 9 lignes/);
+    expect(grilleEnregistree()).toMatchObject({ ligne: -1, lignes: 9 });
+  });
+
+  it("un mur tracé à deux carreaux du bord ou plus ne change pas la taille", async () => {
+    enregistrerAventure({ plans: [unPlan()] });
+    await ouvrirLePlan();
+    await glisser([2, 2], [5, 2]);
     expect(nomDeLaGrille()).toMatch(/8 colonnes sur 8 lignes/);
   });
 
-  it("« Annuler » retire le mur mais garde la rangée ajoutée", async () => {
+  it("grandit pendant le glissé : le doigt prolonge le mur dans la rangée qui vient d'apparaître, sans se lever", async () => {
+    enregistrerAventure({ plans: [unPlan()] });
+    await ouvrirLePlan();
+
+    await fireEvent.pointerDown(grille(), doigt(3, 0));
+    await fireEvent.pointerMove(grille(), doigt(4, 0));
+    // Le doigt est encore posé : la grille a déjà grandi en haut, et rien d'autre n'est enregistré que sa taille.
+    expect(nomDeLaGrille()).toMatch(/8 colonnes sur 10 lignes/);
+    expect(grilleEnregistree()).toMatchObject({ ligne: -2, lignes: 10 });
+    expect(mursEnregistres()).toEqual([]);
+
+    // Le mur continue vers le haut, dans la place qui vient d'apparaître.
+    await fireEvent.pointerMove(grille(), doigt(4, -1));
+    await fireEvent.pointerMove(grille(), doigt(4, -2));
+    await fireEvent.pointerUp(grille(), doigt(4, -2));
+
+    expect(mursEnregistres()).toEqual([
+      horizontal(3, 0),
+      { sens: "vertical", colonne: 4, ligne: -1 },
+      { sens: "vertical", colonne: 4, ligne: -2 },
+    ]);
+    // Arrivé sur le nouveau bord du haut, le trait a fait grandir encore.
+    expect(grilleEnregistree()).toMatchObject({ ligne: -4, lignes: 12 });
+  });
+
+  it("par la gauche en plein glissé, les murs déjà tracés et le trait gardent leur place dans le plan", async () => {
+    enregistrerAventure({ plans: [unPlan([horizontal(4, 4)])] });
+    await ouvrirLePlan();
+
+    await fireEvent.pointerDown(grille(), doigt(2, 5));
+    await fireEvent.pointerMove(grille(), doigt(1, 5));
+    expect(nomDeLaGrille()).toMatch(/9 colonnes sur 8 lignes/);
+    await fireEvent.pointerMove(grille(), doigt(0, 5));
+    await fireEvent.pointerUp(grille(), doigt(0, 5));
+    expect(nomDeLaGrille()).toMatch(/10 colonnes sur 8 lignes/);
+
+    expect(mursEnregistres()).toEqual([
+      horizontal(4, 4),
+      horizontal(1, 5),
+      horizontal(0, 5),
+    ]);
+    expect(mursDessines()).toContain("176,176 220,176");
+    expect(mursDessines()).toContain("0,220 44,220");
+  });
+
+  it("un trait qui efface ne fait pas grandir la grille", async () => {
+    enregistrerAventure({
+      plans: [unPlan([horizontal(3, 0), horizontal(4, 0)])],
+    });
+    await ouvrirLePlan();
+    await glisser([3, 0], [5, 0]);
+    expect(mursEnregistres()).toEqual([]);
+    expect(nomDeLaGrille()).toMatch(/8 colonnes sur 8 lignes/);
+  });
+
+  it("« Annuler » retire le mur mais garde la taille", async () => {
     enregistrerAventure({ plans: [unPlan()] });
     const lecteur = await ouvrirLePlan();
     await glisser([8, 2], [8, 4]);
-    expect(nomDeLaGrille()).toMatch(/9 colonnes sur 8 lignes/);
+    expect(nomDeLaGrille()).toMatch(/10 colonnes sur 8 lignes/);
 
     await lecteur.click(annuler());
     expect(mursDessines()).toEqual([]);
-    expect(nomDeLaGrille()).toMatch(/9 colonnes sur 8 lignes/);
+    expect(nomDeLaGrille()).toMatch(/10 colonnes sur 8 lignes/);
+  });
+
+  it("ne dépasse pas 45 colonnes ni 45 lignes ; le mur se pose quand même", async () => {
+    const pleine = { colonne: 0, ligne: 0, colonnes: 45, lignes: 45 };
+    enregistrerAventure({ plans: [{ ...unPlan(), grille: pleine }] });
+    await ouvrirLePlan();
+    await glisser([10, 45], [12, 45]);
+    expect(mursEnregistres()).toEqual([horizontal(10, 45), horizontal(11, 45)]);
+    expect(grilleEnregistree()).toEqual(pleine);
   });
 
   it("la taille de la grille est retrouvée après avoir fermé puis rouvert l'app", async () => {
@@ -296,7 +364,7 @@ describe("la grille grandit", () => {
     cleanup();
 
     await ouvrirLePlan();
-    expect(nomDeLaGrille()).toMatch(/9 colonnes sur 8 lignes/);
+    expect(nomDeLaGrille()).toMatch(/10 colonnes sur 8 lignes/);
     expect(mursDessines()).toEqual(["0,132 0,176", "0,176 0,220"]);
   });
 });
@@ -568,6 +636,6 @@ describe("numéroter et annoter une case", () => {
 
     expect(cases()).toEqual([uneCase(0, 0, 5)]);
     await lecteur.click(screen.getByRole("radio", { name: "Cases" }));
-    expect(caseNommee("Case 1-2, chapitre 5")).toBeInTheDocument();
+    expect(caseNommee("Case 1-3, chapitre 5")).toBeInTheDocument();
   });
 });

@@ -123,6 +123,7 @@
     {repere}
     actif={outil === "murs"}
     ontrait={tracer}
+    ongrille={(agrandie) => ongrille(agrandie)}
     oncase={(colonne, ligne) => (selection = { colonne, ligne })}
   />
   <div class="bas">

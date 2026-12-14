@@ -21,13 +21,16 @@
    * un doigt (ou la souris) trace : la logique du trait est dans murs.ts, ce
    * composant ne fait que convertir les pixels en cases et montrer le trait
    * pendant qu'il se fait. Le trait fini est remis à `ontrait`, qui l'applique
-   * au plan (et fait grandir la grille). Deux doigts, ou la molette d'une
+   * au plan. La grille, elle, grandit déjà pendant le trait (`ongrille`). Deux doigts, ou la molette d'une
    * souris, font défiler. En mode Cases (`actif` faux), un appui sur une case
    * l'ouvre (`oncase`).
    */
   import { untrack } from "svelte";
   import {
+    agrandirLaGrille,
     appliquerLeTrait,
+    avecLaGrille,
+    changementEnCours,
     commencerUnTrait,
     finirLeTrait,
     prolongerLeTrait,
@@ -58,6 +61,8 @@
     /** Faux en mode Cases : la grille ne trace pas, ses cases sont des boutons. */
     actif?: boolean;
     ontrait?: (changement: Changement) => void;
+    /** Le trait en cours s'approche du bord : la grille grandit sans attendre le lever du doigt. */
+    ongrille?: (grille: Grille) => void;
     /** Le lecteur a touché une case (coordonnées du plan). */
     oncase?: (colonne: number, ligne: number) => void;
   }
@@ -69,6 +74,7 @@
     repere = null,
     actif = true,
     ontrait,
+    ongrille,
     oncase,
   }: Props = $props();
 
@@ -172,6 +178,20 @@
     }
   }
 
+  /**
+   * Un mur posé à un carreau du bord ou moins fait grandir la grille tout de
+   * suite : le doigt peut continuer dans la rangée qui vient d'apparaître. Le
+   * trait suit la nouvelle grille ; la vue ne bouge pas (voir LA VUE).
+   */
+  function grandirAvecLeTrait(suite: Trait): Trait {
+    const changement = changementEnCours(suite);
+    if (!changement) return suite;
+    const agrandie = agrandirLaGrille(suite.grille, changement);
+    if (agrandie === suite.grille) return suite;
+    ongrille?.(agrandie);
+    return avecLaGrille(suite, agrandie);
+  }
+
   /** Ce que les doigts veulent, appliqué au trait et à la vue. */
   function suivre(intention: Intention, evenement: PointerEvent) {
     switch (intention.quoi) {
@@ -179,7 +199,11 @@
         trait = commencerUnTrait(murs, grille, position(evenement));
         break;
       case "prolonger le trait":
-        if (trait) trait = prolongerLeTrait(trait, position(evenement));
+        if (trait) {
+          trait = grandirAvecLeTrait(
+            prolongerLeTrait(trait, position(evenement)),
+          );
+        }
         break;
       case "finir le trait":
         if (trait) {
