@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   agrandirLaGrille,
+  agrandirPourLaCase,
   avecLaGrille,
   appliquerLeTrait,
   bordLePlusProche,
@@ -324,5 +325,36 @@ describe("la grille d'un trait suit celle du plan", () => {
       vertical(1, 0),
       vertical(1, -1),
     ]);
+  });
+});
+
+describe("la grille grandit pour une case posée", () => {
+  it("une case à un carreau du bord ou moins ajoute des rangées de ce côté", () => {
+    // Case (0, 0) : ses bords touchent les points 0 et 1, grille de 0 à 8.
+    expect(agrandirPourLaCase(grille, 0, 0)).toEqual({
+      colonne: -2,
+      ligne: -2,
+      colonnes: 10,
+      lignes: 10,
+    });
+  });
+
+  it("une case à deux carreaux du bord ou plus ne change pas la grille", () => {
+    expect(agrandirPourLaCase(grille, 3, 3)).toBe(grille);
+    expect(agrandirPourLaCase(grille, 2, 2)).toBe(grille);
+  });
+
+  it("une case au bord droit et bas ajoute à droite et en bas", () => {
+    expect(agrandirPourLaCase(grille, 7, 7)).toEqual({
+      colonne: 0,
+      ligne: 0,
+      colonnes: 10,
+      lignes: 10,
+    });
+  });
+
+  it("ne dépasse pas 45 × 45", () => {
+    const pleine: Grille = { colonne: 0, ligne: 0, colonnes: 45, lignes: 45 };
+    expect(agrandirPourLaCase(pleine, 0, 0)).toBe(pleine);
   });
 });

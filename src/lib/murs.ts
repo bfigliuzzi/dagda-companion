@@ -354,6 +354,31 @@ export function agrandirLaGrille(
   return { colonne, ligne, colonnes, lignes };
 }
 
+/** Les quatre bords d'une case : haut, bas, gauche, droite. */
+export function bordsDeLaCase(colonne: number, ligne: number): Bord[] {
+  return [
+    { sens: "horizontal", colonne, ligne },
+    { sens: "horizontal", colonne, ligne: ligne + 1 },
+    { sens: "vertical", colonne, ligne },
+    { sens: "vertical", colonne: colonne + 1, ligne },
+  ];
+}
+
+/**
+ * La grille d'une case posée : comme un mur, une case à un carreau du bord ou
+ * moins la fait grandir. Son étendue est celle de ses quatre bords.
+ */
+export function agrandirPourLaCase(
+  grille: Grille,
+  colonne: number,
+  ligne: number,
+): Grille {
+  return agrandirLaGrille(grille, {
+    mode: "pose",
+    bords: bordsDeLaCase(colonne, ligne),
+  });
+}
+
 /**
  * Le trait en cours continue sur une grille qui a grandi (voir
  * `agrandirLaGrille`) : ses bords et sa position ne changent pas, seule la

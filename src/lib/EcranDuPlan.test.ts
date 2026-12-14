@@ -445,8 +445,10 @@ describe("numéroter et annoter une case", () => {
     expect(caseNommee("Case 3-5, chapitre 47, note : clé")).toBeInTheDocument();
     expect(caseNommee("Case 1-1, chapitre 3")).toBeInTheDocument();
     expect(caseNommee("Case 8-8, note : piège")).toBeInTheDocument();
-    expect(caseNommee("Case 2-1")).toBeInTheDocument();
-    expect(screen.getAllByRole("button", { name: /^Case / })).toHaveLength(64);
+    expect(caseNommee("Carreau 2-1, vide")).toBeInTheDocument();
+    expect(
+      screen.getAllByRole("button", { name: /^(Case|Carreau) / }),
+    ).toHaveLength(64);
   });
 
   it("en mode Murs, les cases ne sont pas des boutons", async () => {
@@ -454,12 +456,14 @@ describe("numéroter et annoter une case", () => {
       plans: [{ ...unPlan(), cases: [uneCase(2, 4, 47)] }],
     });
     await ouvrirLePlan();
-    expect(screen.queryByRole("button", { name: /^Case / })).toBeNull();
+    expect(
+      screen.queryByRole("button", { name: /^(Case|Carreau) / }),
+    ).toBeNull();
   });
 
-  it("un appui sur une case ouvre le panneau avec le chapitre, la note et « Vider la case »", async () => {
+  it("un appui sur une case ouvre le panneau avec le chapitre, la note et « Retirer la case »", async () => {
     await ouvrirEnModeCases();
-    await appuyer(caseNommee("Case 3-5"));
+    await appuyer(caseNommee("Carreau 3-5, vide"));
 
     const dialogue = within(panneau());
     expect(panneau()).toHaveAccessibleName("Case 3-5");
@@ -468,13 +472,13 @@ describe("numéroter et annoter une case", () => {
     );
     expect(dialogue.getByRole("textbox", { name: "Note" })).toHaveValue("");
     expect(
-      dialogue.getByRole("button", { name: "Vider la case" }),
+      dialogue.getByRole("button", { name: "Retirer la case" }),
     ).toBeInTheDocument();
   });
 
   it("écrire le chapitre et la note enregistre à chaque modification, et la case les montre", async () => {
     const lecteur = await ouvrirEnModeCases();
-    await appuyer(caseNommee("Case 3-5"));
+    await appuyer(caseNommee("Carreau 3-5, vide"));
 
     await lecteur.type(
       screen.getByRole("spinbutton", { name: "Chapitre" }),
@@ -496,7 +500,7 @@ describe("numéroter et annoter une case", () => {
     const lecteur = await ouvrirEnModeCases([
       uneCase(1, 1, 9, "porte fermée à clé"),
     ]);
-    await appuyer(caseNommee(/^Case 2-2/));
+    await appuyer(caseNommee(/^(Case|Carreau) 2-2/));
     expect(screen.getByRole("textbox", { name: "Note" })).toHaveValue(
       "porte fermée à clé",
     );
@@ -508,7 +512,7 @@ describe("numéroter et annoter une case", () => {
 
   it("la note est limitée à 60 caractères", async () => {
     await ouvrirEnModeCases();
-    await appuyer(caseNommee("Case 1-1"));
+    await appuyer(caseNommee("Carreau 1-1, vide"));
     expect(screen.getByRole("textbox", { name: "Note" })).toHaveAttribute(
       "maxlength",
       "60",
@@ -517,30 +521,33 @@ describe("numéroter et annoter une case", () => {
 
   it("effacer le chapitre garde la note, effacer la note garde le chapitre", async () => {
     const lecteur = await ouvrirEnModeCases([uneCase(0, 0, 12, "clé")]);
-    await appuyer(caseNommee(/^Case 1-1/));
+    await appuyer(caseNommee(/^(Case|Carreau) 1-1/));
     await lecteur.clear(screen.getByRole("spinbutton", { name: "Chapitre" }));
     expect(cases()).toEqual([uneCase(0, 0, null, "clé", 1)]);
     await lecteur.clear(screen.getByRole("textbox", { name: "Note" }));
-    expect(cases()).toEqual([]);
+    expect(cases()).toEqual([uneCase(0, 0, null, "", 1)]);
+    expect(caseNommee("Case 1-1")).toBeInTheDocument();
   });
 
-  it("« Vider la case » retire le numéro et la note, et ferme le panneau", async () => {
+  it("« Retirer la case » enlève la case, son numéro et sa note, et ferme le panneau", async () => {
     const lecteur = await ouvrirEnModeCases([
       uneCase(2, 4, 47, "clé"),
       uneCase(0, 0, 3),
     ]);
-    await appuyer(caseNommee(/^Case 3-5/));
-    await lecteur.click(screen.getByRole("button", { name: "Vider la case" }));
+    await appuyer(caseNommee(/^(Case|Carreau) 3-5/));
+    await lecteur.click(
+      screen.getByRole("button", { name: "Retirer la case" }),
+    );
 
     expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
     expect(cases()).toEqual([uneCase(0, 0, 3)]);
-    expect(caseNommee("Case 3-5")).toBeInTheDocument();
+    expect(caseNommee("Carreau 3-5, vide")).toBeInTheDocument();
     expect(textes()).toEqual(["3"]);
   });
 
   it("un numéro déjà présent dans une autre case affiche un indice, sans rien bloquer", async () => {
     const lecteur = await ouvrirEnModeCases([uneCase(5, 1, 47)]);
-    await appuyer(caseNommee("Case 1-1"));
+    await appuyer(caseNommee("Carreau 4-4, vide"));
     const champ = screen.getByRole("spinbutton", { name: "Chapitre" });
 
     await lecteur.type(champ, "12");
@@ -552,18 +559,18 @@ describe("numéroter et annoter une case", () => {
       "Le § 47 est déjà sur la case 6-2.",
     );
     // Rien n'est bloqué : le numéro est enregistré.
-    expect(cases().find((c) => c.colonne === 0)?.chapitre).toBe(47);
+    expect(cases().find((c) => c.colonne === 3)?.chapitre).toBe(47);
   });
 
   it("un chapitre hors de 1 à 9999 n'est pas enregistré", async () => {
     const lecteur = await ouvrirEnModeCases([uneCase(0, 0, 12)]);
-    await appuyer(caseNommee(/^Case 1-1/));
+    await appuyer(caseNommee(/^(Case|Carreau) 1-1/));
     await lecteur.clear(screen.getByRole("spinbutton", { name: "Chapitre" }));
     await lecteur.type(
       screen.getByRole("spinbutton", { name: "Chapitre" }),
       "0",
     );
-    expect(cases()).toEqual([]);
+    expect(cases()).toEqual([uneCase(0, 0, null, "", 1)]);
   });
 
   it("un appui au doigt sur une case ouvre le panneau, un glissé non", async () => {
@@ -575,7 +582,7 @@ describe("numéroter et annoter une case", () => {
       clientX: x,
       clientY: y,
     });
-    const bouton = caseNommee("Case 4-2");
+    const bouton = caseNommee("Carreau 4-4, vide");
     const clic = { detail: 1 };
     await fireEvent.pointerDown(bouton, doigt(150, 60));
     await fireEvent.pointerMove(bouton, doigt(190, 60));
@@ -586,7 +593,7 @@ describe("numéroter et annoter une case", () => {
     await fireEvent.pointerDown(bouton, doigt(150, 60));
     await fireEvent.pointerUp(bouton, doigt(152, 61));
     await fireEvent.click(bouton, clic);
-    expect(panneau()).toHaveAccessibleName("Case 4-2");
+    expect(panneau()).toHaveAccessibleName("Case 4-4");
   });
 
   it("deux doigts qui défilent sur les cases n'ouvrent rien", async () => {
@@ -598,7 +605,7 @@ describe("numéroter et annoter une case", () => {
       clientX: x,
       clientY: y,
     });
-    const bouton = caseNommee("Case 4-2");
+    const bouton = caseNommee("Carreau 4-4, vide");
     await fireEvent.pointerDown(bouton, doigt(1, 150, 60));
     await fireEvent.pointerDown(bouton, doigt(2, 250, 60));
     await fireEvent.pointerUp(bouton, doigt(2, 250, 60));
@@ -609,7 +616,7 @@ describe("numéroter et annoter une case", () => {
 
   it("numéros et notes sont retrouvés après avoir fermé puis rouvert l'app", async () => {
     const lecteur = await ouvrirEnModeCases();
-    await appuyer(caseNommee("Case 3-5"));
+    await appuyer(caseNommee("Carreau 3-5, vide"));
     await lecteur.type(
       screen.getByRole("spinbutton", { name: "Chapitre" }),
       "47",
@@ -625,7 +632,7 @@ describe("numéroter et annoter une case", () => {
 
   it("une case notée garde ses coordonnées quand la grille grandit par le haut", async () => {
     const lecteur = await ouvrirEnModeCases();
-    await appuyer(caseNommee("Case 1-1"));
+    await appuyer(caseNommee("Carreau 4-4, vide"));
     await lecteur.type(
       screen.getByRole("spinbutton", { name: "Chapitre" }),
       "5",
@@ -634,9 +641,152 @@ describe("numéroter et annoter une case", () => {
     await lecteur.click(screen.getByRole("radio", { name: "Murs" }));
     await glisser([2, 0], [4, 0]);
 
-    expect(cases()).toEqual([uneCase(0, 0, 5)]);
+    expect(cases()).toEqual([uneCase(3, 3, 5)]);
     await lecteur.click(screen.getByRole("radio", { name: "Cases" }));
-    expect(caseNommee("Case 1-3, chapitre 5")).toBeInTheDocument();
+    expect(caseNommee("Case 4-6, chapitre 5")).toBeInTheDocument();
+  });
+});
+
+describe("poser et retirer une case d'un appui", () => {
+  const caseVide = (colonne: number, ligne: number): Case => ({
+    colonne,
+    ligne,
+    chapitre: null,
+    note: "",
+    ordre: 0,
+  });
+  const vertical = (colonne: number, ligne: number): Bord => ({
+    sens: "vertical",
+    colonne,
+    ligne,
+  });
+
+  async function ouvrirEnModeCases(plan: Partial<Plan> = {}) {
+    enregistrerAventure({ plans: [{ ...unPlan(), ...plan }] });
+    const lecteur = await ouvrirLePlan();
+    await lecteur.click(screen.getByRole("radio", { name: "Cases" }));
+    return lecteur;
+  }
+
+  /** Un appui du doigt, sans bouger, sur l'élément. */
+  async function appuyer(element: Element) {
+    const doigt = { pointerId: 1, pointerType: "touch", isPrimary: true };
+    await fireEvent.pointerDown(element, doigt);
+    await fireEvent.pointerUp(element, doigt);
+    await fireEvent.click(element, { detail: 1 });
+  }
+
+  const carreau = (nom: string | RegExp) =>
+    screen.getByRole("button", { name: nom });
+  const voiles = () => grille().querySelectorAll('rect[data-etat="voile"]');
+  const enregistre = () => lireAventure(localStorage)!.plans[0];
+
+  it("un appui sur un carreau vide pose une case sans mur et ouvre son panneau", async () => {
+    await ouvrirEnModeCases();
+    await appuyer(carreau("Carreau 4-4, vide"));
+
+    expect(screen.getByRole("dialog")).toHaveAccessibleName("Case 4-4");
+    expect(enregistre().cases).toEqual([caseVide(3, 3)]);
+    expect(enregistre().murs).toEqual([]);
+    expect(carreau("Case 4-4")).toBeInTheDocument();
+    expect(
+      screen.queryByRole("button", { name: "Carreau 4-4, vide" }),
+    ).toBeNull();
+  });
+
+  it("une case se voit par un voile, même sans numéro, sans note ni mur", async () => {
+    await ouvrirEnModeCases();
+    expect(voiles()).toHaveLength(0);
+    await appuyer(carreau("Carreau 4-4, vide"));
+    expect(voiles()).toHaveLength(1);
+    expect(grille().querySelectorAll("text")).toHaveLength(0);
+    expect(mursDessines()).toEqual([]);
+  });
+
+  it("un appui sur une case déjà posée rouvre son panneau sans rien changer", async () => {
+    await ouvrirEnModeCases({ cases: [caseVide(3, 3)] });
+    await appuyer(carreau("Case 4-4"));
+    expect(screen.getByRole("dialog")).toHaveAccessibleName("Case 4-4");
+    expect(enregistre().cases).toEqual([caseVide(3, 3)]);
+  });
+
+  it("effacer le numéro et la note d'une case la laisse posée", async () => {
+    const lecteur = await ouvrirEnModeCases();
+    await appuyer(carreau("Carreau 4-4, vide"));
+    const champ = screen.getByRole("spinbutton", { name: "Chapitre" });
+    await lecteur.type(champ, "47");
+    await lecteur.clear(champ);
+    expect(enregistre().cases).toHaveLength(1);
+    expect(voiles()).toHaveLength(1);
+  });
+
+  it("« Retirer la case » enlève la case et ceux de ses murs qui ne touchent aucune autre case", async () => {
+    const lecteur = await ouvrirEnModeCases({
+      cases: [caseVide(3, 3), caseVide(4, 3)],
+      murs: [
+        horizontal(3, 3), // haut de la case retirée : sans autre case
+        vertical(4, 3), // partagé avec la case voisine : il reste
+        horizontal(6, 6), // loin de la case : il reste
+      ],
+    });
+    await appuyer(carreau("Case 4-4"));
+    await lecteur.click(
+      screen.getByRole("button", { name: "Retirer la case" }),
+    );
+
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+    expect(enregistre().cases).toEqual([caseVide(4, 3)]);
+    expect(enregistre().murs).toEqual([vertical(4, 3), horizontal(6, 6)]);
+    expect(carreau("Carreau 4-4, vide")).toBeInTheDocument();
+    expect(voiles()).toHaveLength(1);
+  });
+
+  it("une case posée à un carreau du bord ajoute des rangées de ce côté, jusqu'à 45 × 45", async () => {
+    await ouvrirEnModeCases();
+    await appuyer(carreau("Carreau 1-1, vide"));
+    expect(enregistre().grille).toEqual({
+      colonne: -2,
+      ligne: -2,
+      colonnes: 10,
+      lignes: 10,
+    });
+    // La case garde ses coordonnées du plan ; son nom suit la grille.
+    expect(enregistre().cases).toEqual([caseVide(0, 0)]);
+    expect(carreau("Case 3-3")).toBeInTheDocument();
+  });
+
+  it("à 45 × 45, une case posée au bord ne fait plus grandir la grille", async () => {
+    const pleine = { colonne: 0, ligne: 0, colonnes: 45, lignes: 45 };
+    await ouvrirEnModeCases({ grille: pleine });
+    await appuyer(carreau("Carreau 1-1, vide"));
+    expect(enregistre().grille).toEqual(pleine);
+    expect(enregistre().cases).toEqual([caseVide(0, 0)]);
+  });
+
+  it("une case posée est retrouvée après avoir fermé puis rouvert l'app", async () => {
+    await ouvrirEnModeCases();
+    await appuyer(carreau("Carreau 4-4, vide"));
+    cleanup();
+    const relecteur = await ouvrirLePlan();
+    await relecteur.click(screen.getByRole("radio", { name: "Cases" }));
+    expect(carreau("Case 4-4")).toBeInTheDocument();
+    expect(voiles()).toHaveLength(1);
+  });
+
+  it("un plan enregistré avant ce ticket se relit avec ses numéros, notes et murs inchangés", async () => {
+    const murs = [horizontal(2, 2), vertical(5, 3)];
+    const cases: Case[] = [
+      { colonne: 2, ligne: 4, chapitre: 47, note: "clé", ordre: 1 },
+      { colonne: 5, ligne: 5, chapitre: null, note: "piège", ordre: 1 },
+    ];
+    await ouvrirEnModeCases({ murs, cases });
+
+    expect(carreau("Case 3-5, chapitre 47, note : clé")).toBeInTheDocument();
+    expect(carreau("Case 6-6, note : piège")).toBeInTheDocument();
+    expect(voiles()).toHaveLength(2);
+    expect(mursDessines()).toHaveLength(2);
+    expect(enregistre().murs).toEqual(murs);
+    expect(enregistre().cases).toEqual(cases);
   });
 });
 

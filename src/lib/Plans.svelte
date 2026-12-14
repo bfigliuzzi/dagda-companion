@@ -7,8 +7,8 @@
    * le reste de l'aventure.
    *
    * À droite de la ligne : « ici § 203 » quand le repère est plein sur une
-   * case numérotée (reperes.ts, `numeroDuRepere`), sinon le nombre de cases
-   * notées (« 3 cases notées », « 1 case notée », rien pour 0) : un repère
+   * case numérotée (reperes.ts, `numeroDuRepere`), sinon le nombre de cases qui
+   * portent un numéro (« 3 chapitres », « 1 chapitre », rien pour 0) : un repère
    * pâle ne dit pas « ici », le lecteur n'y est plus.
    */
   import FormulaireDAjout from "./FormulaireDAjout.svelte";
@@ -29,6 +29,10 @@
 
   let enAjout = $state(false);
 
+  /** Le nombre de cases du plan qui portent un numéro de chapitre. */
+  const chapitres = (plan: Plan) =>
+    plan.cases.filter((c) => c.chapitre !== null).length;
+
   function ajouter(nom: string) {
     plans.push(unNouveauPlan(nom, plans));
     enAjout = false;
@@ -47,10 +51,10 @@
             <span class="nom">{plan.nom}</span>
             {#if numero !== null}
               <span class="val"><span class="ici">ici</span> § {numero}</span>
-            {:else if plan.cases.length > 0}
+            {:else if chapitres(plan) > 0}
               <span class="detail">
-                {plan.cases.length}
-                {plan.cases.length > 1 ? "cases notées" : "case notée"}
+                {chapitres(plan)}
+                {chapitres(plan) > 1 ? "chapitres" : "chapitre"}
               </span>
             {/if}
           </button>
@@ -122,7 +126,7 @@
     font-weight: 400;
     color: var(--craie-2);
   }
-  /* Le nombre de cases notées décrit le plan, il n'en est pas une valeur : 14 px craie grise. */
+  /* Le nombre de chapitres décrit le plan, il n'en est pas une valeur : 14 px craie grise. */
   .detail {
     font-size: 14px;
     color: var(--craie-2);

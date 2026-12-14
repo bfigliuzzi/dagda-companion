@@ -1,7 +1,7 @@
 <script lang="ts">
   /**
    * Le panneau d'une case du plan : le numéro de chapitre (champ numérique),
-   * une note courte (60 caractères au plus, lue en entier ici) et « Vider la
+   * une note courte (60 caractères au plus, lue en entier ici) et « Retirer la
    * case ». Il n'a pas de bouton de validation : tout est enregistré à chaque
    * modification, le lecteur le ferme avec la croix, le voile ou Échap.
    *
@@ -10,7 +10,7 @@
    * un indice le dit.
    *
    * « Je suis ici » place le repère sur cette case (le plan s'en charge,
-   * `onici`) et ferme le panneau ; il est au-dessus de « Vider la case ».
+   * `onici`) et ferme le panneau ; il est au-dessus de « Retirer la case ».
    * C'est le bouton secondaire de la maquette (`BoutonContour` : contour `trait`,
    * texte craie 700, 52 px), pas le jaune : tout s'enregistre déjà à chaque
    * modification, le jaune n'a pas d'action principale à porter ici.
@@ -35,14 +35,14 @@
 
   interface Props {
     grille: Grille;
-    /** Toutes les cases notées du plan, pour repérer un numéro en double. */
+    /** Toutes les cases du plan, pour repérer un numéro en double. */
     cases: readonly Case[];
     colonne: number;
     ligne: number;
     /** Le contenu a changé : le plan l'enregistre. */
     onmodifier: (contenu: Contenu) => void;
-    /** « Vider la case » : le plan retire la case. */
-    onvider: () => void;
+    /** « Retirer la case » : le plan retire la case et ses murs sans voisine. */
+    onretirer: () => void;
     /** « Je suis ici » : le plan place le repère sur cette case. */
     onici: () => void;
     onfermer: () => void;
@@ -56,7 +56,7 @@
     colonne,
     ligne,
     onmodifier,
-    onvider,
+    onretirer,
     onici,
     onfermer,
     onouvert,
@@ -127,11 +127,11 @@
     </BoutonContour>
     <LienDiscret
       onclick={() => {
-        onvider();
+        onretirer();
         onfermer();
       }}
     >
-      Vider la case
+      Retirer la case
     </LienDiscret>
   </div>
 </Panneau>

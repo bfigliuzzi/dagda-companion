@@ -8,8 +8,11 @@ import {
   LONGUEUR_MAX_DE_LA_NOTE,
   nomAccessible,
   nomDeLaCase,
+  poserLaCase,
+  retirerLaCase,
   type Case,
 } from "./cases";
+import type { Bord } from "./murs";
 import type { Grille } from "./plans";
 
 const grille: Grille = { colonne: 0, ligne: 0, colonnes: 8, lignes: 8 };
@@ -27,16 +30,14 @@ describe("definirLaCase", () => {
     expect(definirLaCase(cases, 2, 4, { chapitre: 47, note: "clé" })).toBe(
       cases,
     );
-    expect(definirLaCase(cases, 0, 0, { chapitre: null, note: "" })).toBe(
-      cases,
-    );
   });
 
-  it("retire la case quand il n'y a ni numéro ni note", () => {
+  it("laisse la case posée quand le numéro et la note sont effacés", () => {
     const cases = definirLaCase([], 2, 4, { chapitre: 47, note: "clé" });
-    expect(definirLaCase(cases, 2, 4, { chapitre: null, note: "" })).toEqual(
-      [],
-    );
+    const videe = definirLaCase(cases, 2, 4, { chapitre: null, note: "" });
+    expect(videe).toEqual([
+      { colonne: 2, ligne: 4, chapitre: null, note: "", ordre: 1 },
+    ]);
   });
 
   it("garde une case qui n'a qu'une note, ou qu'un numéro", () => {
@@ -110,7 +111,18 @@ describe("noms des cases", () => {
     expect(nomAccessible(grille, 2, 4, { ...pleine, chapitre: null })).toBe(
       "Case 3-5, note : clé",
     );
-    expect(nomAccessible(grille, 2, 4, undefined)).toBe("Case 3-5");
+    expect(nomAccessible(grille, 2, 4, undefined)).toBe("Carreau 3-5, vide");
+  });
+
+  it("une case posée sans numéro ni note s'appelle juste « Case 3-5 »", () => {
+    const nue: Case = {
+      colonne: 2,
+      ligne: 4,
+      chapitre: null,
+      note: "",
+      ordre: 0,
+    };
+    expect(nomAccessible(grille, 2, 4, nue)).toBe("Case 3-5");
   });
 });
 
@@ -152,5 +164,67 @@ describe("estUneCase", () => {
     expect(estUneCase({ ...bonne, note: 3 })).toBe(false);
     expect(estUneCase({ ...bonne, colonne: 1.5 })).toBe(false);
     expect(estUneCase(null)).toBe(false);
+  });
+});
+
+describe("poserLaCase", () => {
+  it("pose une case sans numéro ni note, sans rang de numéro", () => {
+    expect(poserLaCase([], 3, 5)).toEqual([
+      { colonne: 3, ligne: 5, chapitre: null, note: "", ordre: 0 },
+    ]);
+  });
+
+  it("garde la même liste quand la case est déjà posée", () => {
+    const cases = definirLaCase([], 3, 5, { chapitre: 12, note: "" });
+    expect(poserLaCase(cases, 3, 5)).toBe(cases);
+  });
+
+  it("une case posée puis numérotée prend le rang suivant", () => {
+    let cases = definirLaCase([], 0, 0, { chapitre: 10, note: "" });
+    cases = poserLaCase(cases, 1, 0);
+    cases = definirLaCase(cases, 1, 0, { chapitre: 20, note: "" });
+    expect(laCase(cases, 1, 0)?.ordre).toBe(2);
+  });
+});
+
+describe("retirerLaCase", () => {
+  const mur = (sens: Bord["sens"], colonne: number, ligne: number): Bord => ({
+    sens,
+    colonne,
+    ligne,
+  });
+
+  it("retire la case, avec son numéro et sa note", () => {
+    const cases = definirLaCase(poserLaCase([], 0, 0), 2, 2, {
+      chapitre: 47,
+      note: "clé",
+    });
+    const apres = retirerLaCase(cases, [], 2, 2);
+    expect(apres.cases).toEqual(poserLaCase([], 0, 0));
+  });
+
+  it("retire ceux de ses murs qui ne touchent aucune autre case", () => {
+    const cases = poserLaCase([], 2, 2);
+    const murs = [
+      mur("horizontal", 2, 2),
+      mur("horizontal", 2, 3),
+      mur("vertical", 2, 2),
+      mur("vertical", 3, 2),
+      mur("horizontal", 6, 6),
+    ];
+    const apres = retirerLaCase(cases, murs, 2, 2);
+    expect(apres.cases).toEqual([]);
+    expect(apres.murs).toEqual([mur("horizontal", 6, 6)]);
+  });
+
+  it("garde les murs partagés avec une case voisine", () => {
+    let cases = poserLaCase([], 2, 2);
+    cases = poserLaCase(cases, 3, 2);
+    const murs = [mur("vertical", 3, 2), mur("horizontal", 2, 2)];
+    const apres = retirerLaCase(cases, murs, 2, 2);
+    expect(apres.cases).toEqual([
+      { colonne: 3, ligne: 2, chapitre: null, note: "", ordre: 0 },
+    ]);
+    expect(apres.murs).toEqual([mur("vertical", 3, 2)]);
   });
 });

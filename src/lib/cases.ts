@@ -3,8 +3,9 @@
  * deux. Vocabulaire : GLOSSARY.md (Case) ; règles : docs/regles-livre-1.md,
  * « Suivi de lecture et notes ».
  *
- * Seules les cases qui portent quelque chose sont enregistrées : vider une case
- * la retire de la liste. Elles sont repérées par les coordonnées du plan
+ * Une case peut ne porter ni numéro ni note : le lecteur l'a posée d'un appui
+ * (`poserLaCase`). Effacer son numéro et sa note la laisse posée ; seul
+ * `retirerLaCase` l'enlève. Elles sont repérées par les coordonnées du plan
  * (colonne, ligne), comme les murs : elles peuvent être négatives et ne
  * changent pas quand la grille grandit.
  *
@@ -14,6 +15,7 @@
  * (c'est là que le repère va, voir reperes.ts). Changer la note ne change pas l'ordre.
  */
 
+import { bordsDeLaCase, type Bord } from "./murs";
 import type { Grille } from "./plans";
 
 /** Longueur maximale d'une note : de quoi écrire « porte fermée, clé chez le gobelin » sur une ligne du panneau. */
@@ -56,8 +58,8 @@ export function laCase(
 }
 
 /**
- * Les cases une fois la case (colonne, ligne) écrite. Rien à écrire : la même
- * liste, pour que l'appelant n'enregistre rien. Ni numéro ni note : la case est retirée.
+ * Les cases une fois la case (colonne, ligne) écrite. Rien à changer : la même
+ * liste, pour que l'appelant n'enregistre rien. Ni numéro ni note : la case reste posée.
  */
 export function definirLaCase(
   cases: readonly Case[],
@@ -68,9 +70,6 @@ export function definirLaCase(
   const note = contenu.note.slice(0, LONGUEUR_MAX_DE_LA_NOTE);
   const { chapitre } = contenu;
   const avant = laCase(cases, colonne, ligne);
-  if (chapitre === null && note === "") {
-    return avant ? cases.filter((c) => c !== avant) : (cases as Case[]);
-  }
   if (avant && avant.chapitre === chapitre && avant.note === note) {
     return cases as Case[];
   }
@@ -88,6 +87,66 @@ export function definirLaCase(
     : [...cases, apres];
 }
 
+/** Les cases une fois posée une case vide en (colonne, ligne) ; la même liste si elle y est déjà. */
+export function poserLaCase(
+  cases: readonly Case[],
+  colonne: number,
+  ligne: number,
+): Case[] {
+  if (laCase(cases, colonne, ligne)) return cases as Case[];
+  return [...cases, { colonne, ligne, chapitre: null, note: "", ordre: 0 }];
+}
+
+/** Les deux cases qu'un bord sépare. */
+function casesDuBord({ sens, colonne, ligne }: Bord): [Point, Point] {
+  return sens === "horizontal"
+    ? [
+        { colonne, ligne: ligne - 1 },
+        { colonne, ligne },
+      ]
+    : [
+        { colonne: colonne - 1, ligne },
+        { colonne, ligne },
+      ];
+}
+
+interface Point {
+  colonne: number;
+  ligne: number;
+}
+
+/**
+ * « Retirer la case » : la case part avec son numéro et sa note, et ceux de
+ * ses murs qui ne touchent aucune autre case. Un mur partagé avec une case
+ * voisine reste.
+ */
+export function retirerLaCase(
+  cases: readonly Case[],
+  murs: readonly Bord[],
+  colonne: number,
+  ligne: number,
+): { cases: Case[]; murs: Bord[] } {
+  const restantes = cases.filter(
+    (c) => !(c.colonne === colonne && c.ligne === ligne),
+  );
+  const orphelins = bordsDeLaCase(colonne, ligne).filter(
+    (bord) =>
+      !casesDuBord(bord).some((p) => laCase(restantes, p.colonne, p.ligne)),
+  );
+  return {
+    cases: restantes,
+    murs: murs.filter(
+      (mur) =>
+        !orphelins.some(
+          (o) =>
+            o.sens === mur.sens &&
+            o.colonne === mur.colonne &&
+            o.ligne === mur.ligne,
+        ),
+    ),
+  };
+}
+
 /**
  * Le nom d'une case pour un humain : « colonne-ligne », à partir de 1 depuis le
  * coin en haut à gauche de la grille d'aujourd'hui. Quand la grille grandit par
@@ -102,7 +161,7 @@ export function nomDeLaCase(
 }
 
 /**
- * Le nom lu par les lecteurs d'écran : « Case 3-5, chapitre 47, note : clé ».
+ * Le nom lu par les lecteurs d'écran : « Case 3-5, chapitre 47, note : clé », ou « Carreau 3-5, vide » quand il n'y a pas de case.
  * La case qui porte le repère le dit à la fin : « , vous êtes ici », ou
  * « , vous étiez ici (repère pâle) » quand le dernier chapitre lu n'est pas sur le plan.
  */
@@ -113,7 +172,10 @@ export function nomAccessible(
   contenu: Case | undefined,
   repere?: "ici" | "pale",
 ): string {
-  let nom = `Case ${nomDeLaCase(grille, colonne, ligne)}`;
+  // Sans case : un carreau vide, que l'appui transforme en case.
+  let nom = contenu
+    ? `Case ${nomDeLaCase(grille, colonne, ligne)}`
+    : `Carreau ${nomDeLaCase(grille, colonne, ligne)}, vide`;
   if (contenu?.chapitre != null) nom += `, chapitre ${contenu.chapitre}`;
   if (contenu?.note) nom += `, note : ${contenu.note}`;
   if (repere === "ici") nom += ", vous êtes ici";
